@@ -1,4 +1,5 @@
 import { signJWT } from '@/lib/jwt'
+import { setBanCheckCookie } from '@/lib/auth-utils'
 import prisma from '@/lib/prisma'
 import { getErrorResponse } from '@/lib/utils'
 import { NextRequest, NextResponse } from 'next/server'
@@ -8,7 +9,6 @@ export async function POST(req: NextRequest) {
    try {
       const expiryMinutes = 30 * 24 * 60
       const tokenMaxAge = expiryMinutes * 60
-      const BAN_CHECK_INTERVAL_SEC = 60
 
       const { email, OTP, cart } = await req.json()
 
@@ -88,10 +88,6 @@ export async function POST(req: NextRequest) {
          }
       )
 
-      const bcPayload = Buffer.from(
-         JSON.stringify({ t: Date.now(), b: false })
-      ).toString('base64')
-
       await Promise.all([
          response.cookies.set(cookieOptions),
          response.cookies.set({
@@ -99,15 +95,9 @@ export async function POST(req: NextRequest) {
             value: 'true',
             maxAge: tokenMaxAge,
          }),
-         response.cookies.set({
-            name: 'bc',
-            value: bcPayload,
-            httpOnly: true,
-            path: '/',
-            secure: process.env.NODE_ENV !== 'development',
-            maxAge: BAN_CHECK_INTERVAL_SEC,
-         }),
       ])
+
+      setBanCheckCookie(response, false)
 
       return response
    } catch (error: any) {

@@ -1,16 +1,13 @@
 import { verifyJWT } from '@/lib/jwt'
+import {
+   BC_COOKIE_NAME,
+   clearAuthCookies,
+   readBanCheckCookie,
+   setBanCheckCookie,
+} from '@/lib/auth-utils'
 import prisma from '@/lib/prisma'
 import { getErrorResponse } from '@/lib/utils'
 import { NextRequest, NextResponse } from 'next/server'
-
-const BAN_CHECK_INTERVAL_SEC = 60
-const BC_COOKIE = 'bc'
-
-function clearAuthCookies(redirect: NextResponse) {
-   redirect.cookies.delete('token')
-   redirect.cookies.delete('logged-in')
-   redirect.cookies.delete(BC_COOKIE)
-}
 
 export async function middleware(req: NextRequest) {
    if (req.nextUrl.pathname.startsWith('/api/auth')) return NextResponse.next()
@@ -52,20 +49,20 @@ export async function middleware(req: NextRequest) {
          return redirect
       }
 
+      const bcCookie = req.cookies.get(BC_COOKIE_NAME)?.value
       let needDbCheck = true
-      const bcCookie = req.cookies.get(BC_COOKIE)?.value
       if (bcCookie) {
-         try {
-            const { t, b } = JSON.parse(Buffer.from(bcCookie, 'base64').toString())
-            if (!b && Date.now() - t < BAN_CHECK_INTERVAL_SEC * 1000) {
-               needDbCheck = false
-            }
-         } catch {
+         const result = readBanCheckCookie(bcCookie)
+         if (!result.valid) {
             needDbCheck = true
+         } else if (result.needsDbCheck) {
+            needDbCheck = true
+         } else {
+            needDbCheck = false
          }
       }
 
-      let response = NextResponse.next()
+      const response = NextResponse.next()
 
       if (needDbCheck) {
          const dbUser = await prisma.user.findUnique({
@@ -83,17 +80,7 @@ export async function middleware(req: NextRequest) {
             return redirect
          }
 
-         const bcPayload = Buffer.from(
-            JSON.stringify({ t: Date.now(), b: false })
-         ).toString('base64')
-         response.cookies.set({
-            name: BC_COOKIE,
-            value: bcPayload,
-            httpOnly: true,
-            path: '/',
-            secure: process.env.NODE_ENV !== 'development',
-            maxAge: BAN_CHECK_INTERVAL_SEC,
-         })
+         setBanCheckCookie(response, false)
       }
 
       response.headers.set('X-USER-ID', sub)
