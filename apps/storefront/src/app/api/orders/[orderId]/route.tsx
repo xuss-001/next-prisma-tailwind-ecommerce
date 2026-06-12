@@ -1,5 +1,4 @@
 import prisma from '@/lib/prisma'
-import { checkUserBanned, getErrorResponse } from '@/lib/utils'
 import { NextResponse } from 'next/server'
 
 export async function GET(
@@ -11,10 +10,6 @@ export async function GET(
 
       if (!userId) {
          return new NextResponse('Unauthorized', { status: 401 })
-      }
-
-      if (await checkUserBanned(userId)) {
-         return getErrorResponse(403, 'ACCOUNT_BANNED')
       }
 
       if (!params.orderId) {

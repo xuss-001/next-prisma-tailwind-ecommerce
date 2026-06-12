@@ -1,5 +1,4 @@
 import prisma from '@/lib/prisma'
-import { checkUserBanned, getErrorResponse } from '@/lib/utils'
 import { NextResponse } from 'next/server'
 
 export async function GET(req: Request) {
@@ -8,10 +7,6 @@ export async function GET(req: Request) {
 
       if (!userId) {
          return new NextResponse('Unauthorized', { status: 401 })
-      }
-
-      if (await checkUserBanned(userId)) {
-         return getErrorResponse(403, 'ACCOUNT_BANNED')
       }
 
       const addresses = await prisma.address.findMany({
@@ -33,10 +28,6 @@ export async function POST(req: Request) {
 
       if (!userId) {
          return new NextResponse('Unauthorized', { status: 401 })
-      }
-
-      if (await checkUserBanned(userId)) {
-         return getErrorResponse(403, 'ACCOUNT_BANNED')
       }
 
       const { address, city, phone, postalCode } = await req.json()

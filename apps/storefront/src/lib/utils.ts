@@ -1,19 +1,10 @@
 import { type ClassValue, clsx } from 'clsx'
-import prisma from '@/lib/prisma'
 import { NextResponse } from 'next/server'
 import { twMerge } from 'tailwind-merge'
 import { ZodError } from 'zod'
 
 export function cn(...inputs: ClassValue[]) {
    return twMerge(clsx(inputs))
-}
-
-export async function checkUserBanned(userId: string) {
-   const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { isBanned: true }
-   })
-   return user?.isBanned ?? false
 }
 
 export function formatDate(input: string | number): string {
