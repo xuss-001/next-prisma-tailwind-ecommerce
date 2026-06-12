@@ -1,5 +1,25 @@
 import prisma from '@/lib/prisma'
+import { Prisma } from '@prisma/client'
 import { NextResponse } from 'next/server'
+
+function getOrderBy(
+   sort: string | undefined
+): Prisma.ProductOrderByWithRelationInput {
+   switch (sort) {
+      case 'featured':
+         return {
+            orders: {
+               _count: 'desc',
+            },
+         }
+      case 'most_expensive':
+         return { price: 'desc' }
+      case 'least_expensive':
+         return { price: 'asc' }
+      default:
+         return { createdAt: 'desc' }
+   }
+}
 
 export async function POST(req: Request) {
    try {
@@ -11,7 +31,7 @@ export async function POST(req: Request) {
 
       const { data } = await req.json()
 
-      const where: any = {}
+      const where: Prisma.ProductWhereInput = {}
 
       if (data?.categoryId || data?.category) {
          where.categories = {
@@ -48,8 +68,11 @@ export async function POST(req: Request) {
          }
       }
 
+      const orderBy = getOrderBy(data?.sort)
+
       const products = await prisma.product.findMany({
          where,
+         orderBy,
          include: {
             categories: true,
             brand: true,
@@ -81,7 +104,7 @@ export async function GET(req: Request) {
       const brand = searchParams.get('brand') || undefined
       const sort = searchParams.get('sort') || undefined
 
-      const where: any = {}
+      const where: Prisma.ProductWhereInput = {}
 
       if (categoryId || category) {
          where.categories = {
@@ -122,32 +145,16 @@ export async function GET(req: Request) {
          }
       }
 
-      let orderBy: any = { createdAt: 'desc' }
-
-      switch (sort) {
-         case 'featured':
-            orderBy = {
-               orders: {
-                  _count: 'desc',
-               },
-            }
-            break
-         case 'most_expensive':
-            orderBy = { price: 'desc' }
-            break
-         case 'least_expensive':
-            orderBy = { price: 'asc' }
-            break
-      }
+      const orderBy = getOrderBy(sort)
 
       const products = await prisma.product.findMany({
          where,
+         orderBy,
          include: {
             categories: true,
             brand: true,
             orders: true,
          },
-         orderBy,
       })
 
       return NextResponse.json(products)
