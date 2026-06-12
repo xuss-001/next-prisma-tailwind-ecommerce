@@ -21,6 +21,7 @@ export const UserContextProvider = ({ children }) => {
    const handleBannedUser = () => {
       document.cookie = 'token=; path=/; max-age=0'
       document.cookie = 'logged-in=; path=/; max-age=0'
+      document.cookie = 'bc=; path=/; max-age=0'
       setUser(null)
       setLoading(false)
       window.location.href = '/login'
