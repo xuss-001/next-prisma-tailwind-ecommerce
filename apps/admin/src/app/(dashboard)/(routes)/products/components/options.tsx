@@ -26,18 +26,16 @@ import { cn, isVariableValid } from '@/lib/utils'
 import { slugify } from '@persepolis/slugify'
 import { Check, ChevronsUpDown } from 'lucide-react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import React, { useEffect } from 'react'
+import React from 'react'
 
 export function SortBy({ initialData }) {
    const router = useRouter()
    const pathname = usePathname()
    const searchParams = useSearchParams()
 
-   const [value, setValue] = React.useState('featured')
-
-   useEffect(() => {
-      if (isVariableValid(initialData)) setValue(initialData)
-   }, [initialData])
+   const [value, setValue] = React.useState(
+      isVariableValid(initialData) ? initialData : 'featured'
+   )
 
    return (
       <Select
@@ -80,17 +78,13 @@ export function CategoriesCombobox({ categories, initialCategory }) {
    const searchParams = useSearchParams()
 
    const [open, setOpen] = React.useState(false)
-   const [value, setValue] = React.useState('')
+   const [value, setValue] = React.useState(initialCategory || '')
 
    function getCategoryTitle() {
       for (const category of categories) {
          if (slugify(category.title) === slugify(value)) return category.title
       }
    }
-
-   useEffect(() => {
-      setValue(initialCategory)
-   }, [initialCategory])
 
    return (
       <Popover open={open} onOpenChange={setOpen}>
@@ -159,11 +153,7 @@ export function AvailableToggle({ initialData }) {
    const router = useRouter()
    const pathname = usePathname()
    const searchParams = useSearchParams()
-   const [value, setValue] = React.useState(false)
-
-   useEffect(() => {
-      setValue(initialData === 'true' ? true : false)
-   }, [initialData])
+   const [value, setValue] = React.useState(initialData === 'true')
 
    return (
       <div className="flex w-full border rounded-md items-center space-x-2">

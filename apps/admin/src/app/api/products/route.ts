@@ -13,21 +13,16 @@ export async function POST(req: Request) {
 
       const where: any = {}
 
-      if (data?.categoryId) {
+      if (data?.categoryId || data?.category) {
          where.categories = {
             some: {
-               id: data.categoryId,
-            },
-         }
-      }
-
-      if (data?.category) {
-         where.categories = {
-            some: {
-               title: {
-                  contains: data.category,
-                  mode: 'insensitive',
-               },
+               ...(data?.categoryId && { id: data.categoryId }),
+               ...(data?.category && {
+                  title: {
+                     contains: data.category,
+                     mode: 'insensitive',
+                  },
+               }),
             },
          }
       }
@@ -88,21 +83,16 @@ export async function GET(req: Request) {
 
       const where: any = {}
 
-      if (categoryId) {
+      if (categoryId || category) {
          where.categories = {
             some: {
-               id: categoryId,
-            },
-         }
-      }
-
-      if (category) {
-         where.categories = {
-            some: {
-               title: {
-                  contains: category,
-                  mode: 'insensitive',
-               },
+               ...(categoryId && { id: categoryId }),
+               ...(category && {
+                  title: {
+                     contains: category,
+                     mode: 'insensitive',
+                  },
+               }),
             },
          }
       }
