@@ -1,7 +1,7 @@
 import { SignJWT, jwtVerify } from 'jose'
 
 export const signJWT = async (
-   payload: { sub: string },
+   payload: { sub: string; isBanned: boolean },
    options: { exp: string }
 ) => {
    try {

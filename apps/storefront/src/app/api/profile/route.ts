@@ -1,4 +1,3 @@
-import { getErrorResponse } from '@/lib/utils'
 import prisma from '@/lib/prisma'
 import { NextResponse } from 'next/server'
 
@@ -26,10 +25,6 @@ export async function GET(req: Request) {
             wishlist: true,
          },
       })
-
-      if (user.isBanned) {
-         return getErrorResponse(403, 'ACCOUNT_BANNED')
-      }
 
       return NextResponse.json({
          phone: user.phone,

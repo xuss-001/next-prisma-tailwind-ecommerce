@@ -1,5 +1,4 @@
 import { verifyJWT } from '@/lib/jwt'
-import prisma from '@/lib/prisma'
 import { getErrorResponse } from '@/lib/utils'
 import { NextRequest, NextResponse } from 'next/server'
 
@@ -33,14 +32,9 @@ export async function middleware(req: NextRequest) {
    const response = NextResponse.next()
 
    try {
-      const { sub } = await verifyJWT<{ sub: string }>(token)
-      
-      const user = await prisma.user.findUnique({
-         where: { id: sub },
-         select: { isBanned: true }
-      })
+      const { sub, isBanned } = await verifyJWT<{ sub: string; isBanned: boolean }>(token)
 
-      if (user?.isBanned) {
+      if (isBanned) {
          if (isTargetingAPI()) {
             return getErrorResponse(403, 'ACCOUNT_BANNED')
          }

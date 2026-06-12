@@ -1,5 +1,5 @@
 import { useAuthenticated } from '@/hooks/useAuthentication'
-import { isVariableValid, validateBoolean } from '@/lib/utils'
+import { isVariableValid } from '@/lib/utils'
 import React, { createContext, useContext, useEffect, useState } from 'react'
 
 const UserContext = createContext({
@@ -43,10 +43,6 @@ export const UserContextProvider = ({ children }) => {
             const json = await response.json()
 
             if (isVariableValid(json)) {
-               if (json.isBanned) {
-                  handleBannedUser()
-                  return
-               }
                setUser(json)
                setLoading(false)
             }
@@ -73,10 +69,6 @@ export const UserContextProvider = ({ children }) => {
             const json = await response.json()
 
             if (isVariableValid(json)) {
-               if (json.isBanned) {
-                  handleBannedUser()
-                  return
-               }
                setUser(json)
                setLoading(false)
             }

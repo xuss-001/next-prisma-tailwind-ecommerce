@@ -11,14 +11,18 @@ export async function POST(req: NextRequest) {
 
       const { phone, OTP, cart } = await req.json()
 
-      const user = await prisma.user.update({
+      const user = await prisma.user.findUniqueOrThrow({
          where: { phone: phone.toString().toLowerCase(), OTP },
-         data: { isPhoneVerified: true },
       })
 
       if (user.isBanned) {
          return getErrorResponse(403, 'ACCOUNT_BANNED')
       }
+
+      await prisma.user.update({
+         where: { id: user.id },
+         data: { isPhoneVerified: true },
+      })
 
       if (cart?.items?.length > 0) {
          for (const item of cart.items) {
@@ -59,7 +63,7 @@ export async function POST(req: NextRequest) {
       }
 
       const token = await signJWT(
-         { sub: user.id },
+         { sub: user.id, isBanned: false },
          { exp: `${expiryMinutes}m` }
       )
 
