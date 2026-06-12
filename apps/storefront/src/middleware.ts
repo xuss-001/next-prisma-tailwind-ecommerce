@@ -1,4 +1,5 @@
 import { verifyJWT } from '@/lib/jwt'
+import prisma from '@/lib/prisma'
 import { getErrorResponse } from '@/lib/utils'
 import { NextRequest, NextResponse } from 'next/server'
 
@@ -33,6 +34,23 @@ export async function middleware(req: NextRequest) {
 
    try {
       const { sub } = await verifyJWT<{ sub: string }>(token)
+      
+      const user = await prisma.user.findUnique({
+         where: { id: sub },
+         select: { isBanned: true }
+      })
+
+      if (user?.isBanned) {
+         if (isTargetingAPI()) {
+            return getErrorResponse(403, 'ACCOUNT_BANNED')
+         }
+
+         const redirect = NextResponse.redirect(new URL(`/login`, req.url))
+         redirect.cookies.delete('token')
+         redirect.cookies.delete('logged-in')
+         return redirect
+      }
+
       response.headers.set('X-USER-ID', sub)
    } catch (error) {
       if (isTargetingAPI()) {

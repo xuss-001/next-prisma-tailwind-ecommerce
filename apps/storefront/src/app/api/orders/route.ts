@@ -1,6 +1,7 @@
 import config from '@/config/site'
 import Mail from '@/emails/order_notification_owner'
 import prisma from '@/lib/prisma'
+import { checkUserBanned, getErrorResponse } from '@/lib/utils'
 import { sendMail } from '@persepolis/mail'
 import { render } from '@react-email/render'
 import { NextResponse } from 'next/server'
@@ -11,6 +12,10 @@ export async function GET(req: Request) {
 
       if (!userId) {
          return new NextResponse('Unauthorized', { status: 401 })
+      }
+
+      if (await checkUserBanned(userId)) {
+         return getErrorResponse(403, 'ACCOUNT_BANNED')
       }
 
       const orders = await prisma.order.findMany({
@@ -38,6 +43,10 @@ export async function POST(req: Request) {
 
       if (!userId) {
          return new NextResponse('Unauthorized', { status: 401 })
+      }
+
+      if (await checkUserBanned(userId)) {
+         return getErrorResponse(403, 'ACCOUNT_BANNED')
       }
 
       const { addressId, discountCode } = await req.json()

@@ -235,6 +235,7 @@ function VerifyComponents({ isLoading, setIsLoading }) {
    const email = searchParams.get('email')
    const phone = searchParams.get('phone')
    const OTP = searchParams.get('OTP')
+   const [error, setError] = React.useState<string | null>(null)
 
    const handleOTPChange = (event: React.ChangeEvent<HTMLInputElement>) => {
       const params = new URLSearchParams(Array.from(searchParams.entries()))
@@ -251,6 +252,7 @@ function VerifyComponents({ isLoading, setIsLoading }) {
    async function onVerifyOTP() {
       try {
          setIsLoading(true)
+         setError(null)
 
          const response = await fetch(
             method === 'phone'
@@ -269,9 +271,21 @@ function VerifyComponents({ isLoading, setIsLoading }) {
 
          if (response.ok) {
             window.location.assign(`/`)
+         } else if (response.status === 403) {
+            const data = await response.json()
+            if (data.message === 'ACCOUNT_BANNED') {
+               setError('Your account has been banned. Please contact support.')
+            } else {
+               setError('Verification failed. Please try again.')
+            }
+         } else {
+            setError('Verification failed. Please try again.')
          }
       } catch (error) {
          console.error({ error })
+         setError('An error occurred. Please try again.')
+      } finally {
+         setIsLoading(false)
       }
    }
 
@@ -290,6 +304,9 @@ function VerifyComponents({ isLoading, setIsLoading }) {
                onChange={handleOTPChange}
                required
             />
+            {error && (
+               <p className="mt-2 text-sm text-red-700">{error}</p>
+            )}
          </div>
          <Button onClick={onVerifyOTP} disabled={isLoading}>
             {isLoading && <Loader className="mr-2 h-4 animate-spin" />}

@@ -26,11 +26,16 @@ export async function GET(req: Request) {
          },
       })
 
+      if (user.isBanned) {
+         return new NextResponse('ACCOUNT_BANNED', { status: 403 })
+      }
+
       return NextResponse.json({
          phone: user.phone,
          email: user.email,
          name: user.name,
          birthday: user.birthday,
+         isBanned: user.isBanned,
          addresses: user.addresses,
          wishlist: user.wishlist,
          cart: user.cart,

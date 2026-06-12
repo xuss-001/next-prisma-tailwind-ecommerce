@@ -18,6 +18,14 @@ export const UserContextProvider = ({ children }) => {
    const [user, setUser] = useState(null)
    const [loading, setLoading] = useState(true)
 
+   const handleBannedUser = () => {
+      document.cookie = 'token=; path=/; max-age=0'
+      document.cookie = 'logged-in=; path=/; max-age=0'
+      setUser(null)
+      setLoading(false)
+      window.location.href = '/login'
+   }
+
    const refreshUser = async () => {
       try {
          if (authenticated) {
@@ -27,9 +35,18 @@ export const UserContextProvider = ({ children }) => {
                cache: 'no-store',
             })
 
+            if (response.status === 403) {
+               handleBannedUser()
+               return
+            }
+
             const json = await response.json()
 
             if (isVariableValid(json)) {
+               if (json.isBanned) {
+                  handleBannedUser()
+                  return
+               }
                setUser(json)
                setLoading(false)
             }
@@ -48,9 +65,18 @@ export const UserContextProvider = ({ children }) => {
                cache: 'no-store',
             })
 
+            if (response.status === 403) {
+               handleBannedUser()
+               return
+            }
+
             const json = await response.json()
 
             if (isVariableValid(json)) {
+               if (json.isBanned) {
+                  handleBannedUser()
+                  return
+               }
                setUser(json)
                setLoading(false)
             }

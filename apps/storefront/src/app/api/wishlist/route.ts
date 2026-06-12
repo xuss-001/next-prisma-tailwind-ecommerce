@@ -1,4 +1,5 @@
 import prisma from '@/lib/prisma'
+import { checkUserBanned, getErrorResponse } from '@/lib/utils'
 import { NextResponse } from 'next/server'
 
 export async function GET(req: Request) {
@@ -7,6 +8,10 @@ export async function GET(req: Request) {
 
       if (!userId) {
          return new NextResponse('Unauthorized', { status: 401 })
+      }
+
+      if (await checkUserBanned(userId)) {
+         return getErrorResponse(403, 'ACCOUNT_BANNED')
       }
 
       const user = await prisma.user.findUniqueOrThrow({
@@ -27,6 +32,10 @@ export async function POST(req: Request) {
 
       if (!userId) {
          return new NextResponse('Unauthorized', { status: 401 })
+      }
+
+      if (await checkUserBanned(userId)) {
+         return getErrorResponse(403, 'ACCOUNT_BANNED')
       }
 
       const { productId } = await req.json()
@@ -56,6 +65,10 @@ export async function DELETE(req: Request) {
 
       if (!userId) {
          return new NextResponse('Unauthorized', { status: 401 })
+      }
+
+      if (await checkUserBanned(userId)) {
+         return getErrorResponse(403, 'ACCOUNT_BANNED')
       }
 
       const { productId } = await req.json()

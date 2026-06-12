@@ -16,6 +16,10 @@ export async function POST(req: NextRequest) {
          data: { isEmailVerified: true },
       })
 
+      if (user.isBanned) {
+         return getErrorResponse(403, 'ACCOUNT_BANNED')
+      }
+
       if (cart?.items?.length > 0) {
          for (const item of cart.items) {
             const { count, productId } = item
