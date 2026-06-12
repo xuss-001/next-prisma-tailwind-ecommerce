@@ -175,13 +175,10 @@ export function AvailableToggle({ initialData }) {
                      Array.from(searchParams.entries())
                   )
 
-                  if (currentValue) {
-                     current.set('isAvailable', 'true')
-                  } else if (initialData === 'true') {
-                     current.delete('isAvailable')
-                  } else {
-                     current.set('isAvailable', 'false')
-                  }
+                  current.set(
+                     'isAvailable',
+                     currentValue == true ? 'true' : 'false'
+                  )
                   setValue(currentValue)
 
                   const search = current.toString()

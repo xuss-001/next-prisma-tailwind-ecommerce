@@ -91,6 +91,13 @@ function getOrderBy(sort) {
    let orderBy
 
    switch (sort) {
+      case 'featured':
+         orderBy = {
+            orders: {
+               _count: 'desc',
+            },
+         }
+         break
       case 'most_expensive':
          orderBy = {
             price: 'desc',
