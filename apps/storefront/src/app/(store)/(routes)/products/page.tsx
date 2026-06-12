@@ -18,24 +18,37 @@ export default async function Products({ searchParams }) {
 
    const brands = await prisma.brand.findMany()
    const categories = await prisma.category.findMany()
-   const products = await prisma.product.findMany({
-      where: {
-         isAvailable: isAvailable == 'true' || sort ? true : undefined,
-         brand: {
+   
+   const where: any = {}
+   
+   if (isAvailable === 'true') {
+      where.isAvailable = true
+   } else if (isAvailable === 'false') {
+      where.isAvailable = false
+   }
+   
+   if (brand) {
+      where.brand = {
+         title: {
+            contains: brand,
+            mode: 'insensitive',
+         },
+      }
+   }
+   
+   if (category) {
+      where.categories = {
+         some: {
             title: {
-               contains: brand,
+               contains: category,
                mode: 'insensitive',
             },
          },
-         categories: {
-            some: {
-               title: {
-                  contains: category,
-                  mode: 'insensitive',
-               },
-            },
-         },
-      },
+      }
+   }
+   
+   const products = await prisma.product.findMany({
+      where,
       orderBy,
       skip: (page - 1) * 12,
       take: 12,
@@ -49,7 +62,7 @@ export default async function Products({ searchParams }) {
       <>
          <Heading
             title="Products"
-            description="Below is a list of products you have in your cart."
+            description="Browse our collection of products."
          />
          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 mb-4">
             <SortBy initialData={sort} />

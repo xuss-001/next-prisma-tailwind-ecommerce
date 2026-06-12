@@ -115,6 +115,7 @@ export function CategoriesCombobox({ categories, initialCategory }) {
                   {categories.map((category) => (
                      <CommandItem
                         key={category.title}
+                        value={category.title}
                         onSelect={(currentValue) => {
                            const current = new URLSearchParams(
                               Array.from(searchParams.entries())
@@ -197,6 +198,7 @@ export function BrandCombobox({ brands, initialBrand }) {
                   {brands.map((brand) => (
                      <CommandItem
                         key={brand.title}
+                        value={brand.title}
                         onSelect={(currentValue) => {
                            const current = new URLSearchParams(
                               Array.from(searchParams.entries())
