@@ -22,8 +22,10 @@
    "dependencies": {
       "@hookform/resolvers": "^3.9.0",
       "@persepolis/mail": "^1.0.9",
+      "@persepolis/next-search-param": "file:../../packages/next-search-param",
       "@persepolis/regex": "^0.0.3",
       "@persepolis/rng": "^0.0.1",
+      "@persepolis/product-query": "file:../../packages/product-query",
       "@persepolis/slugify": "^0.0.1",
       "@persepolis/sms": "^0.0.1",
       "@prisma/client": "^5.20.0",

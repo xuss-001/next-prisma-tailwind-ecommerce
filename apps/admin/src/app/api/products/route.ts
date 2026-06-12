@@ -1,25 +1,7 @@
 import prisma from '@/lib/prisma'
+import { buildProductWhereInput, getProductOrderBy } from '@persepolis/product-query'
 import { Prisma } from '@prisma/client'
 import { NextResponse } from 'next/server'
-
-function getOrderBy(
-   sort: string | undefined
-): Prisma.ProductOrderByWithRelationInput {
-   switch (sort) {
-      case 'featured':
-         return {
-            orders: {
-               _count: 'desc',
-            },
-         }
-      case 'most_expensive':
-         return { price: 'desc' }
-      case 'least_expensive':
-         return { price: 'asc' }
-      default:
-         return { createdAt: 'desc' }
-   }
-}
 
 export async function POST(req: Request) {
    try {
@@ -31,44 +13,18 @@ export async function POST(req: Request) {
 
       const { data } = await req.json()
 
-      const where: Prisma.ProductWhereInput = {}
+      const where = buildProductWhereInput<Prisma.ProductWhereInput>({
+         categoryId: data?.categoryId,
+         category: data?.category,
+         isFeatured: data?.isFeatured,
+         isAvailable: data?.isAvailable,
+         brandId: data?.brandId,
+         brand: data?.brand,
+      })
 
-      if (data?.categoryId || data?.category) {
-         where.categories = {
-            some: {
-               ...(data?.categoryId && { id: data.categoryId }),
-               ...(data?.category && {
-                  title: {
-                     contains: data.category,
-                     mode: 'insensitive',
-                  },
-               }),
-            },
-         }
-      }
-
-      if (typeof data?.isFeatured === 'boolean') {
-         where.isFeatured = data.isFeatured
-      }
-
-      if (typeof data?.isAvailable === 'boolean') {
-         where.isAvailable = data.isAvailable
-      }
-
-      if (data?.brandId) {
-         where.brandId = data.brandId
-      }
-
-      if (data?.brand) {
-         where.brand = {
-            title: {
-               contains: data.brand,
-               mode: 'insensitive',
-            },
-         }
-      }
-
-      const orderBy = getOrderBy(data?.sort)
+      const orderBy = getProductOrderBy<Prisma.ProductOrderByWithRelationInput>(
+         data?.sort
+      )
 
       const products = await prisma.product.findMany({
          where,
@@ -97,55 +53,23 @@ export async function GET(req: Request) {
 
       const { searchParams } = new URL(req.url)
       const categoryId = searchParams.get('categoryId') || undefined
-      const isFeatured = searchParams.get('isFeatured')
-      const isAvailable = searchParams.get('isAvailable')
+      const isFeatured = searchParams.get('isFeatured') || undefined
+      const isAvailable = searchParams.get('isAvailable') || undefined
       const category = searchParams.get('category') || undefined
       const brandId = searchParams.get('brandId') || undefined
       const brand = searchParams.get('brand') || undefined
       const sort = searchParams.get('sort') || undefined
 
-      const where: Prisma.ProductWhereInput = {}
+      const where = buildProductWhereInput<Prisma.ProductWhereInput>({
+         categoryId,
+         category,
+         isFeatured,
+         isAvailable,
+         brandId,
+         brand,
+      })
 
-      if (categoryId || category) {
-         where.categories = {
-            some: {
-               ...(categoryId && { id: categoryId }),
-               ...(category && {
-                  title: {
-                     contains: category,
-                     mode: 'insensitive',
-                  },
-               }),
-            },
-         }
-      }
-
-      if (isFeatured === 'true') {
-         where.isFeatured = true
-      } else if (isFeatured === 'false') {
-         where.isFeatured = false
-      }
-
-      if (isAvailable === 'true') {
-         where.isAvailable = true
-      } else if (isAvailable === 'false') {
-         where.isAvailable = false
-      }
-
-      if (brandId) {
-         where.brandId = brandId
-      }
-
-      if (brand) {
-         where.brand = {
-            title: {
-               contains: brand,
-               mode: 'insensitive',
-            },
-         }
-      }
-
-      const orderBy = getOrderBy(sort)
+      const orderBy = getProductOrderBy<Prisma.ProductOrderByWithRelationInput>(sort)
 
       const products = await prisma.product.findMany({
          where,

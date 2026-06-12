@@ -1,0 +1,30 @@
+{
+   "name": "@persepolis/product-query",
+   "version": "0.0.1",
+   "description": "Product query helpers for Prisma.",
+   "main": "dist/index.js",
+   "types": "dist/index.d.ts",
+   "scripts": {
+      "build": "tsc",
+      "test": "echo \"Error: no test specified\" && exit 1"
+   },
+   "repository": {
+      "type": "git",
+      "url": "git+https://github.com/sesto-dev/next-prisma-tailwind-ecommerce.git"
+   },
+   "files": [
+      "dist"
+   ],
+   "author": {
+      "name": "Sesto",
+      "url": "https://github.com/sesto-dev"
+   },
+   "license": "MIT",
+   "devDependencies": {
+      "@prisma/client": "^5.20.0",
+      "typescript": "^5.2.2"
+   },
+   "peerDependencies": {
+      "@prisma/client": "^5.0.0"
+   }
+}

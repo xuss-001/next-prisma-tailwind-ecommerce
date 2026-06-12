@@ -23,43 +23,24 @@ import {
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { cn, isVariableValid } from '@/lib/utils'
+import { useSearchParamState, useSearchParamToggle } from '@persepolis/next-search-param'
 import { slugify } from '@persepolis/slugify'
 import { Check, ChevronsUpDown } from 'lucide-react'
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import React from 'react'
 
 export function SortBy({ initialData }) {
-   const router = useRouter()
-   const pathname = usePathname()
-   const searchParams = useSearchParams()
-
-   const [value, setValue] = React.useState(
-      isVariableValid(initialData) ? initialData : 'featured'
-   )
+   const defaultValue = isVariableValid(initialData) ? initialData : 'featured'
+   const [value, setSearchValue] = useSearchParamState('sort', defaultValue)
 
    return (
       <Select
+         value={value || ''}
          onValueChange={(currentValue) => {
-            const current = new URLSearchParams(
-               Array.from(searchParams.entries())
-            )
-
             if (currentValue === value) {
-               current.delete('sort')
-               setValue('')
+               setSearchValue('')
             } else {
-               current.set('sort', currentValue)
-               setValue(currentValue)
+               setSearchValue(currentValue)
             }
-
-            // cast to string
-            const search = current.toString()
-            // or const query = `${'?'.repeat(search.length && 1)}${search}`;
-            const query = search ? `?${search}` : ''
-
-            router.replace(`${pathname}${query}`, {
-               scroll: false,
-            })
          }}
       >
          <SelectTrigger className="w-full">
@@ -75,12 +56,11 @@ export function SortBy({ initialData }) {
 }
 
 export function CategoriesCombobox({ categories, initialCategory }) {
-   const router = useRouter()
-   const pathname = usePathname()
-   const searchParams = useSearchParams()
-
    const [open, setOpen] = React.useState(false)
-   const [value, setValue] = React.useState(initialCategory || '')
+   const [value, setCategory] = useSearchParamState(
+      'category',
+      initialCategory || ''
+   )
 
    function getCategoryTitle() {
       for (const category of categories) {
@@ -111,27 +91,11 @@ export function CategoriesCombobox({ categories, initialCategory }) {
                         key={category.title}
                         value={category.title}
                         onSelect={(currentValue) => {
-                           const current = new URLSearchParams(
-                              Array.from(searchParams.entries())
-                           )
-
                            if (currentValue === value) {
-                              current.delete('category')
-                              setValue('')
+                              setCategory('')
                            } else {
-                              current.set('category', currentValue)
-                              setValue(currentValue)
+                              setCategory(currentValue)
                            }
-
-                           // cast to string
-                           const search = current.toString()
-                           // or const query = `${'?'.repeat(search.length && 1)}${search}`;
-                           const query = search ? `?${search}` : ''
-
-                           router.replace(`${pathname}${query}`, {
-                              scroll: false,
-                           })
-
                            setOpen(false)
                         }}
                      >
@@ -154,12 +118,8 @@ export function CategoriesCombobox({ categories, initialCategory }) {
 }
 
 export function BrandCombobox({ brands, initialBrand }) {
-   const router = useRouter()
-   const pathname = usePathname()
-   const searchParams = useSearchParams()
-
    const [open, setOpen] = React.useState(false)
-   const [value, setValue] = React.useState(initialBrand || '')
+   const [value, setBrand] = useSearchParamState('brand', initialBrand || '')
 
    function getBrandTitle() {
       for (const brand of brands) {
@@ -190,27 +150,11 @@ export function BrandCombobox({ brands, initialBrand }) {
                         key={brand.title}
                         value={brand.title}
                         onSelect={(currentValue) => {
-                           const current = new URLSearchParams(
-                              Array.from(searchParams.entries())
-                           )
-
                            if (currentValue === value) {
-                              current.delete('brand')
-                              setValue('')
+                              setBrand('')
                            } else {
-                              current.set('brand', currentValue)
-                              setValue(currentValue)
+                              setBrand(currentValue)
                            }
-
-                           // cast to string
-                           const search = current.toString()
-                           // or const query = `${'?'.repeat(search.length && 1)}${search}`;
-                           const query = search ? `?${search}` : ''
-
-                           router.replace(`${pathname}${query}`, {
-                              scroll: false,
-                           })
-
                            setOpen(false)
                         }}
                      >
@@ -233,38 +177,15 @@ export function BrandCombobox({ brands, initialBrand }) {
 }
 
 export function AvailableToggle({ initialData }) {
-   const router = useRouter()
-   const pathname = usePathname()
-   const searchParams = useSearchParams()
-   const [value, setValue] = React.useState(initialData === 'true')
+   const [value, setValue] = useSearchParamToggle(
+      'isAvailable',
+      initialData === 'true'
+   )
 
    return (
       <div className="flex w-full border rounded-md items-center space-x-2">
          <div className="mx-auto flex gap-2 items-center">
-            <Switch
-               checked={value}
-               onCheckedChange={(currentValue: boolean) => {
-                  const current = new URLSearchParams(
-                     Array.from(searchParams.entries())
-                  )
-
-                  current.set(
-                     'isAvailable',
-                     currentValue == true ? 'true' : 'false'
-                  )
-                  setValue(currentValue)
-
-                  // cast to string
-                  const search = current.toString()
-                  // or const query = `${'?'.repeat(search.length && 1)}${search}`;
-                  const query = search ? `?${search}` : ''
-
-                  router.replace(`${pathname}${query}`, {
-                     scroll: false,
-                  })
-               }}
-               id="available"
-            />
+            <Switch checked={value} onCheckedChange={setValue} id="available" />
             <Label htmlFor="available">Only Available</Label>
          </div>
       </div>

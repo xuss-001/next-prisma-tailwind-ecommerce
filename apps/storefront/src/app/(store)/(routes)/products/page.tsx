@@ -3,6 +3,8 @@ import { Heading } from '@/components/native/heading'
 import { Separator } from '@/components/native/separator'
 import prisma from '@/lib/prisma'
 import { isVariableValid } from '@/lib/utils'
+import { buildProductWhereInput, getProductOrderBy } from '@persepolis/product-query'
+import { Prisma } from '@prisma/client'
 
 import {
    AvailableToggle,
@@ -14,39 +16,19 @@ import {
 export default async function Products({ searchParams }) {
    const { sort, isAvailable, brand, category, page = 1 } = searchParams ?? null
 
-   const orderBy = getOrderBy(sort)
+   const orderBy = getProductOrderBy<Prisma.ProductOrderByWithRelationInput>(
+      sort || 'featured'
+   )
 
    const brands = await prisma.brand.findMany()
    const categories = await prisma.category.findMany()
-   
-   const where: any = {}
-   
-   if (isAvailable === 'true') {
-      where.isAvailable = true
-   } else if (isAvailable === 'false') {
-      where.isAvailable = false
-   }
-   
-   if (brand) {
-      where.brand = {
-         title: {
-            contains: brand,
-            mode: 'insensitive',
-         },
-      }
-   }
-   
-   if (category) {
-      where.categories = {
-         some: {
-            title: {
-               contains: category,
-               mode: 'insensitive',
-            },
-         },
-      }
-   }
-   
+
+   const where = buildProductWhereInput<Prisma.ProductWhereInput>({
+      isAvailable,
+      brand,
+      category,
+   })
+
    const products = await prisma.product.findMany({
       where,
       orderBy,
@@ -81,38 +63,4 @@ export default async function Products({ searchParams }) {
          )}
       </>
    )
-}
-
-function getOrderBy(sort) {
-   let orderBy
-
-   switch (sort) {
-      case 'featured':
-         orderBy = {
-            orders: {
-               _count: 'desc',
-            },
-         }
-         break
-      case 'most_expensive':
-         orderBy = {
-            price: 'desc',
-         }
-         break
-      case 'least_expensive':
-         orderBy = {
-            price: 'asc',
-         }
-         break
-
-      default:
-         orderBy = {
-            orders: {
-               _count: 'desc',
-            },
-         }
-         break
-   }
-
-   return orderBy
 }

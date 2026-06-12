@@ -3,6 +3,8 @@ import { Heading } from '@/components/ui/heading'
 import { Separator } from '@/components/ui/separator'
 import prisma from '@/lib/prisma'
 import { formatter } from '@/lib/utils'
+import { buildProductWhereInput, getProductOrderBy } from '@persepolis/product-query'
+import { Prisma } from '@prisma/client'
 import { Plus } from 'lucide-react'
 import Link from 'next/link'
 
@@ -17,28 +19,14 @@ import {
 export default async function ProductsPage({ searchParams }) {
    const { sort, isAvailable, category } = searchParams ?? null
 
-   const orderBy = getOrderBy(sort)
+   const orderBy = getProductOrderBy<Prisma.ProductOrderByWithRelationInput>(sort)
 
    const categories = await prisma.category.findMany()
 
-   const where: any = {}
-
-   if (isAvailable === 'true') {
-      where.isAvailable = true
-   } else if (isAvailable === 'false') {
-      where.isAvailable = false
-   }
-
-   if (category) {
-      where.categories = {
-         some: {
-            title: {
-               contains: category,
-               mode: 'insensitive',
-            },
-         },
-      }
-   }
+   const where = buildProductWhereInput<Prisma.ProductWhereInput>({
+      isAvailable,
+      category,
+   })
 
    const products = await prisma.product.findMany({
       where,
@@ -85,36 +73,4 @@ export default async function ProductsPage({ searchParams }) {
          <ProductsTable data={formattedProducts} />
       </div>
    )
-}
-
-function getOrderBy(sort) {
-   let orderBy
-
-   switch (sort) {
-      case 'featured':
-         orderBy = {
-            orders: {
-               _count: 'desc',
-            },
-         }
-         break
-      case 'most_expensive':
-         orderBy = {
-            price: 'desc',
-         }
-         break
-      case 'least_expensive':
-         orderBy = {
-            price: 'asc',
-         }
-         break
-
-      default:
-         orderBy = {
-            createdAt: 'desc',
-         }
-         break
-   }
-
-   return orderBy
 }
