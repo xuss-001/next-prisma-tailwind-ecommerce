@@ -42,26 +42,29 @@ export async function POST(req: Request) {
 
       const { addressId, discountCode } = await req.json()
 
-      const cart = await prisma.cart.findUniqueOrThrow({
-         where: {
-            userId,
-         },
-         include: {
-            items: {
-               include: {
-                  product: true,
+      const order = await prisma.$transaction(async (tx) => {
+         await tx.cart.update({
+            where: { userId },
+            data: { updatedAt: new Date() },
+         })
+
+         const cart = await tx.cart.findUnique({
+            where: { userId },
+            include: {
+               items: {
+                  include: {
+                     product: true,
+                  },
                },
             },
-         },
-      })
+         })
 
-      if (!cart.items || cart.items.length === 0) {
-         return new NextResponse('Cart is empty', { status: 400 })
-      }
+         if (!cart || !cart.items || cart.items.length === 0) {
+            throw new Error('Cart is empty')
+         }
 
-      const { tax, total, discount, payable } = calculateCosts({ cart })
+         const { tax, total, discount, payable } = calculateCosts({ cart })
 
-      const order = await prisma.$transaction(async (tx) => {
          let discountCodeData = null
          if (discountCode) {
             const discountResult = await tx.discountCode.updateMany({
@@ -184,11 +187,17 @@ export async function POST(req: Request) {
       if (error?.code === 'P2002') {
          return new NextResponse('Order already placed', { status: 400 })
       }
+      if (error instanceof Error && error.message === 'Cart is empty') {
+         return new NextResponse(error.message, { status: 400 })
+      }
       if (error instanceof Error && error.message.startsWith('Insufficient stock')) {
          return new NextResponse(error.message, { status: 400 })
       }
       if (error instanceof Error && error.message === 'Discount code is not available') {
          return new NextResponse(error.message, { status: 400 })
+      }
+      if (error?.code === 'P2025') {
+         return new NextResponse('Cart not found', { status: 400 })
       }
       return new NextResponse('Internal error', { status: 500 })
    }

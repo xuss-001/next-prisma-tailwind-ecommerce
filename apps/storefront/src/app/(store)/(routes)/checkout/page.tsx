@@ -23,7 +23,7 @@ import { useAuthenticated } from '@/hooks/useAuthentication'
 import { isVariableValid } from '@/lib/utils'
 import { useCartContext } from '@/state/Cart'
 import { useRouter } from 'next/navigation'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from 'react-hot-toast'
 
 export default function CheckoutPage() {
@@ -35,6 +35,7 @@ export default function CheckoutPage() {
    const [selectedAddressId, setSelectedAddressId] = useState('')
    const [discountCode, setDiscountCode] = useState('')
    const [submitting, setSubmitting] = useState(false)
+   const submitLock = useRef(false)
 
    useEffect(() => {
       async function fetchAddresses() {
@@ -79,6 +80,10 @@ export default function CheckoutPage() {
    }
 
    async function onSubmit() {
+      if (submitLock.current) {
+         return
+      }
+
       if (!selectedAddressId) {
          toast.error('Please select a shipping address.')
          return
@@ -89,6 +94,7 @@ export default function CheckoutPage() {
          return
       }
 
+      submitLock.current = true
       setSubmitting(true)
 
       try {
@@ -97,11 +103,14 @@ export default function CheckoutPage() {
             body.discountCode = discountCode.trim()
          }
 
+         const controller = new AbortController()
+
          const response = await fetch('/api/orders', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(body),
             cache: 'no-store',
+            signal: controller.signal,
          })
 
          if (!response.ok) {
@@ -113,7 +122,9 @@ export default function CheckoutPage() {
          toast.success('Order placed successfully!')
          router.push('/profile/orders')
       } catch (error) {
-         toast.error(error.message || 'Something went wrong.')
+         if (error.name !== 'AbortError') {
+            toast.error(error.message || 'Something went wrong.')
+         }
       } finally {
          setSubmitting(false)
       }
