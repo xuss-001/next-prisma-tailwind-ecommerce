@@ -42,17 +42,6 @@ export async function POST(req: Request) {
 
       const { addressId, discountCode } = await req.json()
 
-      if (discountCode) {
-         await prisma.discountCode.findUniqueOrThrow({
-            where: {
-               code: discountCode,
-               stock: {
-                  gte: 1,
-               },
-            },
-         })
-      }
-
       const cart = await prisma.cart.findUniqueOrThrow({
          where: {
             userId,
@@ -66,10 +55,83 @@ export async function POST(req: Request) {
          },
       })
 
+      if (!cart.items || cart.items.length === 0) {
+         return new NextResponse('Cart is empty', { status: 400 })
+      }
+
+      for (const item of cart.items) {
+         if (item.product.stock < item.count) {
+            return new NextResponse(
+               `Insufficient stock for product: ${item.product.title}. Available: ${item.product.stock}, Requested: ${item.count}`,
+               { status: 400 }
+            )
+         }
+      }
+
+      let discountCodeData = null
+      if (discountCode) {
+         discountCodeData = await prisma.discountCode.findUnique({
+            where: {
+               code: discountCode,
+               stock: {
+                  gte: 1,
+               },
+            },
+         })
+
+         if (!discountCodeData) {
+            return new NextResponse('Discount code is not available', {
+               status: 400,
+            })
+         }
+      }
+
       const { tax, total, discount, payable } = calculateCosts({ cart })
 
-      const order = await prisma.order.create({
-         data: {
+      const order = await prisma.$transaction(async (tx) => {
+         for (const item of cart.items) {
+            const result = await tx.product.updateMany({
+               where: {
+                  id: item.productId,
+                  stock: {
+                     gte: item.count,
+                  },
+               },
+               data: {
+                  stock: {
+                     decrement: item.count,
+                  },
+               },
+            })
+
+            if (result.count === 0) {
+               throw new Error(
+                  `Insufficient stock for product: ${item.product.title}`
+               )
+            }
+         }
+
+         if (discountCode) {
+            const result = await tx.discountCode.updateMany({
+               where: {
+                  code: discountCode,
+                  stock: {
+                     gte: 1,
+                  },
+               },
+               data: {
+                  stock: {
+                     decrement: 1,
+                  },
+               },
+            })
+
+            if (result.count === 0) {
+               throw new Error('Discount code is not available')
+            }
+         }
+
+         const orderData: any = {
             user: {
                connect: {
                   id: userId,
@@ -85,7 +147,7 @@ export async function POST(req: Request) {
                connect: { id: addressId },
             },
             orderItems: {
-               create: cart?.items.map((orderItem) => ({
+               create: cart.items.map((orderItem) => ({
                   count: orderItem.count,
                   price: orderItem.product.price,
                   discount: orderItem.product.discount,
@@ -96,7 +158,28 @@ export async function POST(req: Request) {
                   },
                })),
             },
-         },
+         }
+
+         if (discountCodeData) {
+            orderData.discountCode = {
+               connect: { id: discountCodeData.id },
+            }
+         }
+
+         const createdOrder = await tx.order.create({
+            data: orderData,
+         })
+
+         await tx.cart.update({
+            where: { userId },
+            data: {
+               items: {
+                  deleteMany: {},
+               },
+            },
+         })
+
+         return createdOrder
       })
 
       const owners = await prisma.owner.findMany()
@@ -104,7 +187,7 @@ export async function POST(req: Request) {
       const notifications = await prisma.notification.createMany({
          data: owners.map((owner) => ({
             userId: owner.id,
-            content: `Order #${order.number} was created was created with a value of $${payable}.`,
+            content: `Order #${order.number} was created with a value of $${payable}.`,
          })),
       })
 
@@ -126,6 +209,15 @@ export async function POST(req: Request) {
       return NextResponse.json(order)
    } catch (error) {
       console.error('[ORDER_POST]', error)
+      if (error?.code === 'P2002') {
+         return new NextResponse('Order already placed', { status: 400 })
+      }
+      if (error instanceof Error && error.message.startsWith('Insufficient stock')) {
+         return new NextResponse(error.message, { status: 400 })
+      }
+      if (error instanceof Error && error.message === 'Discount code is not available') {
+         return new NextResponse(error.message, { status: 400 })
+      }
       return new NextResponse('Internal error', { status: 500 })
    }
 }
