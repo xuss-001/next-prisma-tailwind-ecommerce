@@ -29,8 +29,21 @@ export const CartContextProvider = ({ children }) => {
       setLoading(true)
 
       if (isVariableValid(user)) {
-         setCart(user?.cart)
-         writeLocalCart(user?.cart)
+         try {
+            const response = await fetch('/api/cart', { cache: 'no-store' })
+            if (response.ok) {
+               const freshCart = await response.json()
+               setCart(freshCart)
+               writeLocalCart(freshCart)
+            } else {
+               setCart({ items: [] })
+               writeLocalCart({ items: [] })
+            }
+         } catch (error) {
+            console.error({ error })
+            setCart({ items: [] })
+            writeLocalCart({ items: [] })
+         }
       }
       if (!isVariableValid(user)) setCart(getLocalCart())
 

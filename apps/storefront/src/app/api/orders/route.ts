@@ -59,83 +59,57 @@ export async function POST(req: Request) {
          return new NextResponse('Cart is empty', { status: 400 })
       }
 
-      for (const item of cart.items) {
-         if (item.product.stock < item.count) {
-            return new NextResponse(
-               `Insufficient stock for product: ${item.product.title}. Available: ${item.product.stock}, Requested: ${item.count}`,
-               { status: 400 }
-            )
-         }
-      }
-
-      let discountCodeData = null
-      if (discountCode) {
-         discountCodeData = await prisma.discountCode.findUnique({
-            where: {
-               code: discountCode,
-               stock: {
-                  gte: 1,
-               },
-            },
-         })
-
-         if (!discountCodeData) {
-            return new NextResponse('Discount code is not available', {
-               status: 400,
-            })
-         }
-      }
-
       const { tax, total, discount, payable } = calculateCosts({ cart })
 
       const order = await prisma.$transaction(async (tx) => {
+         let discountCodeData = null
+         if (discountCode) {
+            const discountResult = await tx.discountCode.updateMany({
+               where: {
+                  code: discountCode,
+                  stock: { gte: 1 },
+               },
+               data: {
+                  stock: { decrement: 1 },
+               },
+            })
+
+            if (discountResult.count === 0) {
+               throw new Error('Discount code is not available')
+            }
+
+            discountCodeData = await tx.discountCode.findUnique({
+               where: { code: discountCode },
+            })
+         }
+
          for (const item of cart.items) {
             const result = await tx.product.updateMany({
                where: {
                   id: item.productId,
-                  stock: {
-                     gte: item.count,
-                  },
+                  stock: { gte: item.count },
                },
                data: {
-                  stock: {
-                     decrement: item.count,
-                  },
+                  stock: { decrement: item.count },
                },
             })
 
             if (result.count === 0) {
+               const currentProduct = await tx.product.findUnique({
+                  where: { id: item.productId },
+                  select: { stock: true, title: true },
+               })
+               const availableStock = currentProduct?.stock ?? 0
+               const productTitle = currentProduct?.title ?? item.productId
                throw new Error(
-                  `Insufficient stock for product: ${item.product.title}`
+                  `Insufficient stock for product: ${productTitle}. Available: ${availableStock}, Requested: ${item.count}`
                )
-            }
-         }
-
-         if (discountCode) {
-            const result = await tx.discountCode.updateMany({
-               where: {
-                  code: discountCode,
-                  stock: {
-                     gte: 1,
-                  },
-               },
-               data: {
-                  stock: {
-                     decrement: 1,
-                  },
-               },
-            })
-
-            if (result.count === 0) {
-               throw new Error('Discount code is not available')
             }
          }
 
          const orderData: any = {
             user: {
-               connect: {
-                  id: userId,
-               },
+               connect: { id: userId },
             },
             status: 'Processing',
             total,
@@ -152,9 +126,7 @@ export async function POST(req: Request) {
                   price: orderItem.product.price,
                   discount: orderItem.product.discount,
                   product: {
-                     connect: {
-                        id: orderItem.productId,
-                     },
+                     connect: { id: orderItem.productId },
                   },
                })),
             },
