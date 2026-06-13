@@ -36,6 +36,13 @@ export default function CheckoutPage() {
    const [discountCode, setDiscountCode] = useState('')
    const [submitting, setSubmitting] = useState(false)
    const submitLock = useRef(false)
+   const abortControllerRef = useRef(null)
+
+   useEffect(() => {
+      return () => {
+         abortControllerRef.current?.abort()
+      }
+   }, [])
 
    useEffect(() => {
       async function fetchAddresses() {
@@ -103,14 +110,14 @@ export default function CheckoutPage() {
             body.discountCode = discountCode.trim()
          }
 
-         const controller = new AbortController()
+         abortControllerRef.current = new AbortController()
 
          const response = await fetch('/api/orders', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(body),
             cache: 'no-store',
-            signal: controller.signal,
+            signal: abortControllerRef.current.signal,
          })
 
          if (!response.ok) {

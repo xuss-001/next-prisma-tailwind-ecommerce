@@ -43,10 +43,9 @@ export async function POST(req: Request) {
       const { addressId, discountCode } = await req.json()
 
       const order = await prisma.$transaction(async (tx) => {
-         await tx.cart.update({
-            where: { userId },
-            data: { updatedAt: new Date() },
-         })
+         await tx.$queryRaw`
+            SELECT "userId" FROM "Cart" WHERE "userId" = ${userId} FOR UPDATE
+         `
 
          const cart = await tx.cart.findUnique({
             where: { userId },
@@ -86,18 +85,23 @@ export async function POST(req: Request) {
             })
          }
 
-         for (const item of cart.items) {
-            const result = await tx.product.updateMany({
-               where: {
-                  id: item.productId,
-                  stock: { gte: item.count },
-               },
-               data: {
-                  stock: { decrement: item.count },
-               },
-            })
+         const stockResults = await Promise.all(
+            cart.items.map((item) =>
+               tx.product.updateMany({
+                  where: {
+                     id: item.productId,
+                     stock: { gte: item.count },
+                  },
+                  data: {
+                     stock: { decrement: item.count },
+                  },
+               })
+            )
+         )
 
-            if (result.count === 0) {
+         for (let i = 0; i < stockResults.length; i++) {
+            if (stockResults[i].count === 0) {
+               const item = cart.items[i]
                const currentProduct = await tx.product.findUnique({
                   where: { id: item.productId },
                   select: { stock: true, title: true },
