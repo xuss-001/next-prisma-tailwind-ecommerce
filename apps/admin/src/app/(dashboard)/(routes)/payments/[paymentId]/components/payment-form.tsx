@@ -67,13 +67,13 @@ export const PaymentForm: React.FC<PaymentFormProps> = ({ initialData }) => {
          setLoading(true)
 
          if (initialData) {
-            await fetch(`/api/products/${params.productId}`, {
+            await fetch(`/api/payments/${params.paymentId}`, {
                method: 'PATCH',
                body: JSON.stringify(data),
                cache: 'no-store',
             })
          } else {
-            await fetch(`/api/products`, {
+            await fetch(`/api/payments`, {
                method: 'POST',
                body: JSON.stringify(data),
                cache: 'no-store',
@@ -81,7 +81,7 @@ export const PaymentForm: React.FC<PaymentFormProps> = ({ initialData }) => {
          }
 
          router.refresh()
-         router.push(`/products`)
+         router.push(`/payments`)
          toast.success(toastMessage)
       } catch (error: any) {
          toast.error('Something went wrong.')

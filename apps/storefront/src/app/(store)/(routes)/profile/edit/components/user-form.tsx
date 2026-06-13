@@ -59,22 +59,14 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
       try {
          setLoading(true)
 
-         if (initialData) {
-            await fetch(`/api/products/${params.productId}`, {
-               method: 'PATCH',
-               body: JSON.stringify({ data }),
-               cache: 'no-store',
-            })
-         } else {
-            await fetch(`/api/products`, {
-               method: 'POST',
-               body: JSON.stringify({ data }),
-               cache: 'no-store',
-            })
-         }
+         await fetch(`/api/profile`, {
+            method: 'PATCH',
+            body: JSON.stringify({ data }),
+            cache: 'no-store',
+         })
 
          router.refresh()
-         router.push(`/products`)
+         router.push(`/profile`)
          toast.success(toastMessage)
       } catch (error: any) {
          toast.error('Something went wrong.')

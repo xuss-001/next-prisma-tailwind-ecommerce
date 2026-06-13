@@ -29,13 +29,13 @@ const formSchema = z.object({
    isCompleted: z.boolean().default(false).optional(),
 })
 
-type ProductFormValues = z.infer<typeof formSchema>
+type OrderFormValues = z.infer<typeof formSchema>
 
-interface ProductFormProps {
+interface OrderFormProps {
    initialData: OrderWithIncludes | null
 }
 
-export const OrderForm: React.FC<ProductFormProps> = ({ initialData }) => {
+export const OrderForm: React.FC<OrderFormProps> = ({ initialData }) => {
    const params = useParams()
    const router = useRouter()
 
@@ -57,23 +57,23 @@ export const OrderForm: React.FC<ProductFormProps> = ({ initialData }) => {
            isCompleted: false,
         }
 
-   const form = useForm<ProductFormValues>({
+   const form = useForm<OrderFormValues>({
       resolver: zodResolver(formSchema),
       defaultValues,
    })
 
-   const onSubmit = async (data: ProductFormValues) => {
+   const onSubmit = async (data: OrderFormValues) => {
       try {
          setLoading(true)
 
          if (initialData) {
-            await fetch(`/api/products/${params.productId}`, {
+            await fetch(`/api/orders/${params.orderId}`, {
                method: 'PATCH',
                body: JSON.stringify(data),
                cache: 'no-store',
             })
          } else {
-            await fetch(`/api/products`, {
+            await fetch(`/api/orders`, {
                method: 'POST',
                body: JSON.stringify(data),
                cache: 'no-store',
@@ -81,7 +81,7 @@ export const OrderForm: React.FC<ProductFormProps> = ({ initialData }) => {
          }
 
          router.refresh()
-         router.push(`/products`)
+         router.push(`/orders`)
          toast.success(toastMessage)
       } catch (error: any) {
          toast.error('Something went wrong.')
