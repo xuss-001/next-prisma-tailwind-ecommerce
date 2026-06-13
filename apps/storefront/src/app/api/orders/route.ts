@@ -42,11 +42,7 @@ export async function POST(req: Request) {
 
       const { addressId, discountCode } = await req.json()
 
-      const order = await prisma.$transaction(async (tx) => {
-         await tx.$queryRaw`
-            SELECT "userId" FROM "Cart" WHERE "userId" = ${userId} FOR UPDATE
-         `
-
+      const { order, payable } = await prisma.$transaction(async (tx) => {
          const cart = await tx.cart.findUnique({
             where: { userId },
             include: {
@@ -60,6 +56,17 @@ export async function POST(req: Request) {
 
          if (!cart || !cart.items || cart.items.length === 0) {
             throw new Error('Cart is empty')
+         }
+
+         const deleteResult = await tx.cartItem.deleteMany({
+            where: {
+               cartId: userId,
+               productId: { in: cart.items.map((item) => item.productId) },
+            },
+         })
+
+         if (deleteResult.count !== cart.items.length) {
+            throw new Error('Cart was modified during checkout')
          }
 
          const { tax, total, discount, payable } = calculateCosts({ cart })
@@ -99,19 +106,34 @@ export async function POST(req: Request) {
             )
          )
 
+         const failedIndexes: number[] = []
          for (let i = 0; i < stockResults.length; i++) {
             if (stockResults[i].count === 0) {
-               const item = cart.items[i]
-               const currentProduct = await tx.product.findUnique({
-                  where: { id: item.productId },
-                  select: { stock: true, title: true },
-               })
-               const availableStock = currentProduct?.stock ?? 0
-               const productTitle = currentProduct?.title ?? item.productId
-               throw new Error(
-                  `Insufficient stock for product: ${productTitle}. Available: ${availableStock}, Requested: ${item.count}`
-               )
+               failedIndexes.push(i)
             }
+         }
+
+         if (failedIndexes.length > 0) {
+            const failedItems = failedIndexes.map((i) => cart.items[i])
+            const products = await Promise.all(
+               failedItems.map((item) =>
+                  tx.product.findUnique({
+                     where: { id: item.productId },
+                     select: { stock: true, title: true },
+                  })
+               )
+            )
+
+            const messages = failedItems.map((item, idx) => {
+               const product = products[idx]
+               const availableStock = product?.stock ?? 0
+               const productTitle = product?.title ?? item.productId
+               return `${productTitle} (available: ${availableStock}, requested: ${item.count})`
+            })
+
+            throw new Error(
+               `Insufficient stock for: ${messages.join(', ')}`
+            )
          }
 
          const orderData: any = {
@@ -149,16 +171,7 @@ export async function POST(req: Request) {
             data: orderData,
          })
 
-         await tx.cart.update({
-            where: { userId },
-            data: {
-               items: {
-                  deleteMany: {},
-               },
-            },
-         })
-
-         return createdOrder
+         return { order: createdOrder, payable }
       })
 
       const owners = await prisma.owner.findMany()
@@ -193,6 +206,9 @@ export async function POST(req: Request) {
       }
       if (error instanceof Error && error.message === 'Cart is empty') {
          return new NextResponse(error.message, { status: 400 })
+      }
+      if (error instanceof Error && error.message === 'Cart was modified during checkout') {
+         return new NextResponse(error.message, { status: 409 })
       }
       if (error instanceof Error && error.message.startsWith('Insufficient stock')) {
          return new NextResponse(error.message, { status: 400 })
