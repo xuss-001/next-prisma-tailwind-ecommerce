@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
          data: { isPhoneVerified: true },
       })
 
-      await mergeLocalCart(prisma, user.id, cart)
+      await mergeLocalCart(user.id, cart)
 
       const token = await signJWT(
          { sub: user.id },

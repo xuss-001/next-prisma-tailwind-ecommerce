@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client'
+import prisma from '@/lib/prisma'
 
 type LocalCartItem = {
    productId: string
@@ -10,21 +10,36 @@ type LocalCart = {
 }
 
 export async function mergeLocalCart(
-   prisma: PrismaClient,
    userId: string,
    localCart: LocalCart | undefined
 ) {
    if (!localCart?.items?.length) return
 
+   const validProductIds = (
+      await prisma.product.findMany({
+         where: {
+            id: { in: localCart.items.map((item) => item.productId) },
+            isAvailable: true,
+         },
+         select: { id: true },
+      })
+   ).map((product) => product.id)
+
+   const validItems = localCart.items.filter((item) =>
+      validProductIds.includes(item.productId)
+   )
+
+   if (!validItems.length) return
+
    await prisma.$transaction(async (tx) => {
       await tx.cart.upsert({
          where: { userId },
-         create: { user: { connect: { id: userId } } },
+         create: { userId },
          update: {},
       })
 
       await Promise.all(
-         localCart.items.map((item) =>
+         validItems.map((item) =>
             tx.cartItem.upsert({
                where: {
                   UniqueCartItem: { cartId: userId, productId: item.productId },
