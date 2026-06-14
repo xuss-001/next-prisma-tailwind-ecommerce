@@ -1,6 +1,5 @@
 'use client'
 
-import { validateBoolean } from '@/lib/utils'
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react'
 
 interface AuthContextType {
@@ -22,14 +21,16 @@ export const useAuthContext = () => {
 export const AuthProvider = ({
   children,
   initialAuthenticated = false,
+  initialUserId = null,
 }: {
   children: React.ReactNode
   initialAuthenticated?: boolean
+  initialUserId?: string | null
 }) => {
-  const [authenticated, setAuthenticated] = useState<boolean | null>(
+  const [authenticated, setAuthenticated] = useState<boolean>(
     initialAuthenticated
   )
-  const [userId, setUserId] = useState<string | null>(null)
+  const [userId, setUserId] = useState<string | null>(initialUserId)
 
   const refreshAuth = useCallback(async () => {
     try {
@@ -51,7 +52,7 @@ export const AuthProvider = ({
   }, [refreshAuth])
 
   const value = {
-    authenticated: validateBoolean(authenticated, true),
+    authenticated,
     userId,
     refreshAuth,
   }

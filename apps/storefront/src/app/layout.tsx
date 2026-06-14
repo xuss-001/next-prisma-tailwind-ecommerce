@@ -19,17 +19,23 @@ export const metadata = {
    publisher: 'Sesto',
 }
 
-async function getInitialAuthState(): Promise<boolean> {
+async function getInitialAuthState(): Promise<{
+   authenticated: boolean
+   userId: string | null
+}> {
    try {
       const cookieStore = cookies()
       const token = cookieStore.get('token')?.value
 
-      if (!token) return false
+      if (!token) return { authenticated: false, userId: null }
 
       const payload = await verifyJWT<{ sub: string }>(token)
-      return !!payload?.sub
+
+      if (!payload?.sub) return { authenticated: false, userId: null }
+
+      return { authenticated: true, userId: payload.sub }
    } catch {
-      return false
+      return { authenticated: false, userId: null }
    }
 }
 
@@ -38,13 +44,17 @@ export default async function RootLayout({
 }: {
    children: React.ReactNode
 }) {
-   const initialAuthenticated = await getInitialAuthState()
+   const { authenticated: initialAuthenticated, userId: initialUserId } =
+      await getInitialAuthState()
 
    return (
       <html lang="en">
          <body className={inter.className}>
             <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
-               <AuthProvider initialAuthenticated={initialAuthenticated}>
+               <AuthProvider
+                  initialAuthenticated={initialAuthenticated}
+                  initialUserId={initialUserId}
+               >
                   <ToastProvider />
                   <ModalProvider />
                   {children}
