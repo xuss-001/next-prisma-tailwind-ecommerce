@@ -6,7 +6,7 @@ import { useAuthenticated } from '@/hooks/useAuthentication'
 import { isVariableValid } from '@/lib/utils'
 import { useUserContext } from '@/state/User'
 import { useRouter } from 'next/navigation'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 export default function WishlistPage() {
    const { authenticated } = useAuthenticated()
@@ -14,6 +14,7 @@ export default function WishlistPage() {
 
    const [items, setItems] = useState([])
    const [isLoading, setIsLoading] = useState(true)
+   const abortControllerRef = useRef(null)
    const router = useRouter()
 
    useEffect(() => {
@@ -51,13 +52,35 @@ export default function WishlistPage() {
       }
    }, [authenticated])
 
-   function handleRemove(productId) {
-      setItems((prevItems) =>
-         Array.isArray(prevItems)
-            ? prevItems.filter((item) => item.id !== productId)
-            : []
-      )
-   }
+   const handleRemove = useCallback(async (productId) => {
+      try {
+         if (abortControllerRef.current) {
+            abortControllerRef.current.abort()
+         }
+         abortControllerRef.current = new AbortController()
+
+         const response = await fetch(`/api/wishlist`, {
+            method: 'DELETE',
+            body: JSON.stringify({ productId }),
+            cache: 'no-store',
+            headers: {
+               'Content-Type': 'application/json',
+            },
+            signal: abortControllerRef.current.signal,
+         })
+
+         if (response.ok) {
+            setItems((prevItems) =>
+               Array.isArray(prevItems)
+                  ? prevItems.filter((item) => item.id !== productId)
+                  : []
+            )
+         }
+      } catch (error) {
+         if (error instanceof DOMException && error.name === 'AbortError') return
+         console.error({ error })
+      }
+   }, [])
 
    return (
       <>

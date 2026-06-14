@@ -33,7 +33,7 @@ export const WishlistItem = ({ product, onRemove }) => {
                }),
                cache: 'no-store',
                headers: {
-                  'Content-Type': 'application/json-string',
+                  'Content-Type': 'application/json',
                },
             })
 
@@ -85,12 +85,13 @@ export const WishlistItem = ({ product, onRemove }) => {
             body: JSON.stringify({ productId: product.id }),
             cache: 'no-store',
             headers: {
-               'Content-Type': 'application/json-string',
+               'Content-Type': 'application/json',
             },
          })
 
-         const json = await response.json()
-         onRemove(product.id)
+         if (response.ok) {
+            onRemove(product.id)
+         }
       } catch (error) {
          console.error({ error })
       }
