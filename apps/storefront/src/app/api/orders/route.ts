@@ -2,6 +2,7 @@ import config from '@/config/site'
 import Mail from '@/emails/order_notification_owner'
 import { getErrorResponse } from '@/lib/utils'
 import prisma from '@/lib/prisma'
+import { calculateCosts } from '@persepolis/pricing'
 import { sendMail } from '@persepolis/mail'
 import { render } from '@react-email/render'
 import { NextResponse } from 'next/server'
@@ -187,27 +188,5 @@ export async function POST(req: Request) {
 
       console.error('[ORDER_POST]', error)
       return getErrorResponse(500, error.message || 'Internal error')
-   }
-}
-
-function calculateCosts({ cart }) {
-   let total = 0,
-      discount = 0
-
-   for (const item of cart?.items) {
-      total += item?.count * item?.product?.price
-      discount += item?.count * item?.product?.discount
-   }
-
-   const afterDiscount = total - discount
-   const tax = afterDiscount * 0.09
-   const payable = afterDiscount + tax
-
-   return {
-      total: parseFloat(total.toFixed(2)),
-      discount: parseFloat(discount.toFixed(2)),
-      afterDiscount: parseFloat(afterDiscount.toFixed(2)),
-      tax: parseFloat(tax.toFixed(2)),
-      payable: parseFloat(payable.toFixed(2)),
    }
 }

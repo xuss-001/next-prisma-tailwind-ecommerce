@@ -1,3 +1,4 @@
+import { calculateOrderAmounts } from '@persepolis/pricing'
 import { getErrorResponse } from '@/lib/utils'
 import prisma from '@/lib/prisma'
 import { NextResponse } from 'next/server'
@@ -112,51 +113,6 @@ export async function GET(req: Request) {
 
       console.error('[ORDERS_GET]', error)
       return getErrorResponse(500, error.message || 'Internal error')
-   }
-}
-
-function calculateOrderAmounts({
-   total,
-   tax,
-   shipping,
-   payable,
-   discount,
-}: {
-   total?: number
-   tax?: number
-   shipping?: number
-   payable?: number
-   discount?: number
-}) {
-   const shippingVal = shipping ?? 0
-   const discountVal = discount ?? 0
-   const payableVal = payable ?? 0
-
-   if (total !== undefined && tax !== undefined) {
-      return {
-         total,
-         tax,
-         shipping: shippingVal,
-         discount: discountVal,
-         payable: payableVal,
-      }
-   }
-
-   const afterDiscount =
-      payableVal > 0 ? payableVal / 1.09 : 0
-   const taxVal = parseFloat(
-      (afterDiscount * 0.09).toFixed(2)
-   )
-   const totalVal = parseFloat(
-      (afterDiscount + discountVal).toFixed(2)
-   )
-
-   return {
-      total: totalVal,
-      tax: taxVal,
-      shipping: shippingVal,
-      discount: discountVal,
-      payable: payableVal,
    }
 }
 

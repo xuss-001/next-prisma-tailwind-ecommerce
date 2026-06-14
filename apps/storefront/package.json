@@ -22,6 +22,7 @@
    "dependencies": {
       "@hookform/resolvers": "^3.9.0",
       "@persepolis/mail": "^1.0.9",
+      "@persepolis/pricing": "file:../../packages/pricing",
       "@persepolis/regex": "^0.0.3",
       "@persepolis/rng": "^0.0.1",
       "@persepolis/slugify": "^0.0.1",

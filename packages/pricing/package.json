@@ -1,0 +1,21 @@
+{
+   "name": "@persepolis/pricing",
+   "version": "0.0.1",
+   "description": "Pricing and tax calculation utilities for Persepolis e-commerce platform.",
+   "main": "dist/index.js",
+   "types": "dist/index.d.ts",
+   "scripts": {
+      "build": "tsc"
+   },
+   "files": [
+      "dist"
+   ],
+   "author": {
+      "name": "Sesto",
+      "url": "https://github.com/sesto-dev"
+   },
+   "license": "MIT",
+   "devDependencies": {
+      "typescript": "^5.6.3"
+   }
+}
