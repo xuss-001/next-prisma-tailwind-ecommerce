@@ -132,21 +132,24 @@ function calculateOrderAmounts({
    const discountVal = discount ?? 0
    const payableVal = payable ?? 0
 
-   let totalVal = total
-   let taxVal = tax
-
-   if (totalVal === undefined || taxVal === undefined) {
-      const afterDiscountWithShipping =
-         payableVal > 0 ? payableVal - shippingVal : 0
-      const beforeTax =
-         afterDiscountWithShipping > 0
-            ? afterDiscountWithShipping / 1.09
-            : 0
-      taxVal = parseFloat((beforeTax * 0.09).toFixed(2))
-      totalVal = parseFloat(
-         (beforeTax + discountVal).toFixed(2)
-      )
+   if (total !== undefined && tax !== undefined) {
+      return {
+         total,
+         tax,
+         shipping: shippingVal,
+         discount: discountVal,
+         payable: payableVal,
+      }
    }
+
+   const afterDiscount =
+      payableVal > 0 ? payableVal / 1.09 : 0
+   const taxVal = parseFloat(
+      (afterDiscount * 0.09).toFixed(2)
+   )
+   const totalVal = parseFloat(
+      (afterDiscount + discountVal).toFixed(2)
+   )
 
    return {
       total: totalVal,
