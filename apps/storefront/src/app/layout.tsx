@@ -1,3 +1,4 @@
+import { verifyJWT } from '@/lib/jwt'
 import { AuthProvider } from '@/providers/auth-provider'
 import { ModalProvider } from '@/providers/modal-provider'
 import { ThemeProvider } from '@/providers/theme-provider'
@@ -18,13 +19,26 @@ export const metadata = {
    publisher: 'Sesto',
 }
 
+async function getInitialAuthState(): Promise<boolean> {
+   try {
+      const cookieStore = cookies()
+      const token = cookieStore.get('token')?.value
+
+      if (!token) return false
+
+      await verifyJWT<{ sub: string }>(token)
+      return true
+   } catch {
+      return false
+   }
+}
+
 export default async function RootLayout({
    children,
 }: {
    children: React.ReactNode
 }) {
-   const cookieStore = cookies()
-   const initialAuthenticated = cookieStore.get('logged-in')?.value === 'true'
+   const initialAuthenticated = await getInitialAuthState()
 
    return (
       <html lang="en">

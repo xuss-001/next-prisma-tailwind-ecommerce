@@ -1,25 +1,22 @@
 'use client'
 
 import { validateBoolean } from '@/lib/utils'
-import React, { createContext, useContext, useEffect, useState } from 'react'
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react'
 
 interface AuthContextType {
   authenticated: boolean
+  userId: string | null
+  refreshAuth: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextType>({
   authenticated: false,
+  userId: null,
+  refreshAuth: async () => {},
 })
 
 export const useAuthContext = () => {
   return useContext(AuthContext)
-}
-
-function getCookieValue(name: string): string | null {
-  if (typeof document === 'undefined') return null
-  const cookies = document.cookie.split(';')
-  const cookie = cookies.find((c) => c.trim().startsWith(`${name}=`))
-  return cookie ? cookie.split('=')[1] : null
 }
 
 export const AuthProvider = ({
@@ -32,20 +29,31 @@ export const AuthProvider = ({
   const [authenticated, setAuthenticated] = useState<boolean | null>(
     initialAuthenticated
   )
+  const [userId, setUserId] = useState<string | null>(null)
 
-  useEffect(() => {
+  const refreshAuth = useCallback(async () => {
     try {
-      const loggedInCookie = getCookieValue('logged-in')
-      const isLoggedIn = loggedInCookie === 'true'
-      setAuthenticated(isLoggedIn)
+      const response = await fetch('/api/auth/session', {
+        cache: 'no-store',
+      })
+      const data = await response.json()
+      setAuthenticated(!!data.authenticated)
+      setUserId(data.userId || null)
     } catch (error) {
       console.error({ error })
       setAuthenticated(false)
+      setUserId(null)
     }
   }, [])
 
+  useEffect(() => {
+    refreshAuth()
+  }, [refreshAuth])
+
   const value = {
     authenticated: validateBoolean(authenticated, true),
+    userId,
+    refreshAuth,
   }
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
