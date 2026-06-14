@@ -14,8 +14,30 @@ export default function WishlistPage() {
 
    const [items, setItems] = useState([])
    const [isLoading, setIsLoading] = useState(true)
-   const abortControllerRef = useRef(null)
+   const loadAbortControllerRef = useRef(null)
+   const removeAbortControllerRef = useRef(null)
    const router = useRouter()
+
+   const abortLoadRequest = useCallback(() => {
+      if (loadAbortControllerRef.current) {
+         loadAbortControllerRef.current.abort()
+         loadAbortControllerRef.current = null
+      }
+   }, [])
+
+   const abortRemoveRequest = useCallback(() => {
+      if (removeAbortControllerRef.current) {
+         removeAbortControllerRef.current.abort()
+         removeAbortControllerRef.current = null
+      }
+   }, [])
+
+   useEffect(() => {
+      return () => {
+         abortLoadRequest()
+         abortRemoveRequest()
+      }
+   }, [abortLoadRequest, abortRemoveRequest])
 
    useEffect(() => {
       if (!loading && !isVariableValid(user)) router.push('/')
@@ -25,8 +47,13 @@ export default function WishlistPage() {
       async function getWishlist() {
          try {
             setIsLoading(true)
+            abortLoadRequest()
+            const controller = new AbortController()
+            loadAbortControllerRef.current = controller
+
             const response = await fetch(`/api/wishlist`, {
                cache: 'no-store',
+               signal: controller.signal,
             })
 
             if (!response.ok) {
@@ -38,9 +65,11 @@ export default function WishlistPage() {
             const json = await response.json()
             setItems(Array.isArray(json) ? json : [])
          } catch (error) {
+            if (error instanceof DOMException && error.name === 'AbortError') return
             console.error({ error })
             setItems([])
          } finally {
+            if (loadAbortControllerRef.current?.signal.aborted) return
             setIsLoading(false)
          }
       }
@@ -50,14 +79,13 @@ export default function WishlistPage() {
       } else {
          setIsLoading(false)
       }
-   }, [authenticated])
+   }, [authenticated, abortLoadRequest])
 
    const handleRemove = useCallback(async (productId) => {
       try {
-         if (abortControllerRef.current) {
-            abortControllerRef.current.abort()
-         }
-         abortControllerRef.current = new AbortController()
+         abortRemoveRequest()
+         const controller = new AbortController()
+         removeAbortControllerRef.current = controller
 
          const response = await fetch(`/api/wishlist`, {
             method: 'DELETE',
@@ -66,7 +94,7 @@ export default function WishlistPage() {
             headers: {
                'Content-Type': 'application/json',
             },
-            signal: abortControllerRef.current.signal,
+            signal: controller.signal,
          })
 
          if (response.ok) {
@@ -80,7 +108,7 @@ export default function WishlistPage() {
          if (error instanceof DOMException && error.name === 'AbortError') return
          console.error({ error })
       }
-   }, [])
+   }, [abortRemoveRequest])
 
    return (
       <>

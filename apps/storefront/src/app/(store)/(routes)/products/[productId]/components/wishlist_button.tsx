@@ -4,7 +4,7 @@ import { Spinner } from '@/components/native/icons'
 import { Button } from '@/components/ui/button'
 import { useAuthenticated } from '@/hooks/useAuthentication'
 import { HeartIcon } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 export default function WishlistButton({ product }) {
    const { authenticated } = useAuthenticated()
@@ -13,12 +13,34 @@ export default function WishlistButton({ product }) {
    const [fetchingWishlist, setFetchingWishlist] = useState(true)
    const abortControllerRef = useRef(null)
 
+   const abortPreviousRequest = useCallback(() => {
+      if (abortControllerRef.current) {
+         abortControllerRef.current.abort()
+         abortControllerRef.current = null
+      }
+   }, [])
+
+   const createNewAbortController = useCallback(() => {
+      abortPreviousRequest()
+      abortControllerRef.current = new AbortController()
+      return abortControllerRef.current
+   }, [abortPreviousRequest])
+
+   useEffect(() => {
+      return () => {
+         abortPreviousRequest()
+      }
+   }, [abortPreviousRequest])
+
    useEffect(() => {
       async function getWishlist() {
          try {
+            const controller = createNewAbortController()
+
             const response = await fetch(`/api/wishlist`, {
                cache: 'no-store',
                method: 'GET',
+               signal: controller.signal,
             })
 
             if (!response.ok) {
@@ -31,14 +53,19 @@ export default function WishlistButton({ product }) {
             setWishlist(Array.isArray(json) ? json : [])
             setFetchingWishlist(false)
          } catch (error) {
+            if (error instanceof DOMException && error.name === 'AbortError') return
             console.error({ error })
             setWishlist([])
             setFetchingWishlist(false)
          }
       }
 
-      if (authenticated) getWishlist()
-   }, [authenticated])
+      if (authenticated) {
+         getWishlist()
+      } else {
+         setFetchingWishlist(false)
+      }
+   }, [authenticated, createNewAbortController])
 
    function isProductInWishlist() {
       return Array.isArray(wishlist) && wishlist.some((item) => item?.id === product?.id)
@@ -49,11 +76,7 @@ export default function WishlistButton({ product }) {
 
       try {
          setFetchingWishlist(true)
-
-         if (abortControllerRef.current) {
-            abortControllerRef.current.abort()
-         }
-         abortControllerRef.current = new AbortController()
+         const controller = createNewAbortController()
 
          const response = await fetch(`/api/wishlist`, {
             method: 'POST',
@@ -62,7 +85,7 @@ export default function WishlistButton({ product }) {
             headers: {
                'Content-Type': 'application/json',
             },
-            signal: abortControllerRef.current.signal,
+            signal: controller.signal,
          })
 
          if (!response.ok) {
@@ -85,11 +108,7 @@ export default function WishlistButton({ product }) {
 
       try {
          setFetchingWishlist(true)
-
-         if (abortControllerRef.current) {
-            abortControllerRef.current.abort()
-         }
-         abortControllerRef.current = new AbortController()
+         const controller = createNewAbortController()
 
          const response = await fetch(`/api/wishlist`, {
             method: 'DELETE',
@@ -98,7 +117,7 @@ export default function WishlistButton({ product }) {
             headers: {
                'Content-Type': 'application/json',
             },
-            signal: abortControllerRef.current.signal,
+            signal: controller.signal,
          })
 
          if (!response.ok) {
