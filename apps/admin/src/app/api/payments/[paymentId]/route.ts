@@ -1,5 +1,26 @@
+import { getErrorResponse } from '@/lib/utils'
 import prisma from '@/lib/prisma'
 import { NextResponse } from 'next/server'
+import { z, ZodError } from 'zod'
+
+const paymentStatusEnum = z.enum([
+   'Processing',
+   'Paid',
+   'Failed',
+   'Denied',
+])
+
+const updatePaymentSchema = z.object({
+   status: paymentStatusEnum.optional(),
+   refId: z.string().min(1).optional(),
+   cardPan: z.string().optional().nullable(),
+   cardHash: z.string().optional().nullable(),
+   fee: z.coerce.number().min(0).optional().nullable(),
+   isSuccessful: z.boolean().optional(),
+   payable: z.coerce.number().min(0).optional(),
+   providerId: z.string().min(1).optional(),
+   orderId: z.string().min(1).optional(),
+})
 
 export async function GET(
    req: Request,
@@ -9,11 +30,11 @@ export async function GET(
       const userId = req.headers.get('X-USER-ID')
 
       if (!userId) {
-         return new NextResponse('Unauthorized', { status: 401 })
+         return getErrorResponse(401, 'Unauthorized')
       }
 
       if (!params.paymentId) {
-         return new NextResponse('Payment id is required', { status: 400 })
+         return getErrorResponse(400, 'Payment id is required')
       }
 
       const payment = await prisma.payment.findUniqueOrThrow({
@@ -28,9 +49,13 @@ export async function GET(
       })
 
       return NextResponse.json(payment)
-   } catch (error) {
+   } catch (error: any) {
+      if (error instanceof ZodError) {
+         return getErrorResponse(400, 'Validation failed', error)
+      }
+
       console.error('[PAYMENT_GET]', error)
-      return new NextResponse('Internal error', { status: 500 })
+      return getErrorResponse(500, error.message || 'Internal error')
    }
 }
 
@@ -40,35 +65,57 @@ export async function PATCH(
 ) {
    try {
       if (!params.paymentId) {
-         return new NextResponse('Payment Id is required', { status: 400 })
+         return getErrorResponse(400, 'Payment Id is required')
       }
 
       const userId = req.headers.get('X-USER-ID')
 
       if (!userId) {
-         return new NextResponse('Unauthorized', { status: 401 })
+         return getErrorResponse(401, 'Unauthorized')
       }
 
       const body = await req.json()
-      const data = body.data || body
+      const input = body.data || body
 
-      const { status, shipping, payable, discount, isPaid, isCompleted } = data
+      const data = updatePaymentSchema.parse(input)
+
+      const updateData: any = {}
+
+      if (data.status !== undefined) updateData.status = data.status
+      if (data.refId !== undefined) updateData.refId = data.refId
+      if (data.cardPan !== undefined) updateData.cardPan = data.cardPan
+      if (data.cardHash !== undefined) updateData.cardHash = data.cardHash
+      if (data.fee !== undefined) updateData.fee = data.fee
+      if (data.isSuccessful !== undefined)
+         updateData.isSuccessful = data.isSuccessful
+      if (data.payable !== undefined) updateData.payable = data.payable
+
+      if (data.providerId) {
+         updateData.provider = {
+            connect: { id: data.providerId },
+         }
+      }
+      if (data.orderId) {
+         updateData.order = {
+            connect: { id: data.orderId },
+         }
+      }
 
       const payment = await prisma.payment.update({
          where: {
             id: params.paymentId,
          },
-         data: {
-            status,
-            isSuccessful: isPaid,
-            payable,
-         },
+         data: updateData,
       })
 
       return NextResponse.json(payment)
-   } catch (error) {
+   } catch (error: any) {
+      if (error instanceof ZodError) {
+         return getErrorResponse(400, 'Validation failed', error)
+      }
+
       console.error('[PAYMENT_PATCH]', error)
-      return new NextResponse('Internal error', { status: 500 })
+      return getErrorResponse(500, error.message || 'Internal error')
    }
 }
 
@@ -80,7 +127,7 @@ export async function DELETE(
       const userId = req.headers.get('X-USER-ID')
 
       if (!userId) {
-         return new NextResponse('Unauthorized', { status: 401 })
+         return getErrorResponse(401, 'Unauthorized')
       }
 
       const payment = await prisma.payment.delete({
@@ -90,8 +137,12 @@ export async function DELETE(
       })
 
       return NextResponse.json(payment)
-   } catch (error) {
+   } catch (error: any) {
+      if (error instanceof ZodError) {
+         return getErrorResponse(400, 'Validation failed', error)
+      }
+
       console.error('[PAYMENT_DELETE]', error)
-      return new NextResponse('Internal error', { status: 500 })
+      return getErrorResponse(500, error.message || 'Internal error')
    }
 }

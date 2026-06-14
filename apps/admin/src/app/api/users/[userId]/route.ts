@@ -1,5 +1,14 @@
+import { getErrorResponse } from '@/lib/utils'
 import prisma from '@/lib/prisma'
 import { NextResponse } from 'next/server'
+import { z, ZodError } from 'zod'
+
+const updateUserSchema = z.object({
+   name: z.string().min(1).optional().nullable(),
+   email: z.string().email().optional().nullable(),
+   phone: z.string().min(1).optional().nullable(),
+   isBanned: z.boolean().optional(),
+})
 
 export async function GET(
    req: Request,
@@ -9,11 +18,11 @@ export async function GET(
       const userId = req.headers.get('X-USER-ID')
 
       if (!userId) {
-         return new NextResponse('Unauthorized', { status: 401 })
+         return getErrorResponse(401, 'Unauthorized')
       }
 
       if (!params.userId) {
-         return new NextResponse('User id is required', { status: 400 })
+         return getErrorResponse(400, 'User id is required')
       }
 
       const user = await prisma.user.findUniqueOrThrow({
@@ -36,9 +45,13 @@ export async function GET(
       })
 
       return NextResponse.json(user)
-   } catch (error) {
+   } catch (error: any) {
+      if (error instanceof ZodError) {
+         return getErrorResponse(400, 'Validation failed', error)
+      }
+
       console.error('[USER_GET]', error)
-      return new NextResponse('Internal error', { status: 500 })
+      return getErrorResponse(500, error.message || 'Internal error')
    }
 }
 
@@ -48,36 +61,35 @@ export async function PATCH(
 ) {
    try {
       if (!params.userId) {
-         return new NextResponse('User Id is required', { status: 400 })
+         return getErrorResponse(400, 'User Id is required')
       }
 
       const userId = req.headers.get('X-USER-ID')
 
       if (!userId) {
-         return new NextResponse('Unauthorized', { status: 401 })
+         return getErrorResponse(401, 'Unauthorized')
       }
 
       const body = await req.json()
-      const data = body.data || body
+      const input = body.data || body
 
-      const { name, email, phone, isBanned } = data
+      const data = updateUserSchema.parse(input)
 
       const user = await prisma.user.update({
          where: {
             id: params.userId,
          },
-         data: {
-            name,
-            email,
-            phone,
-            isBanned,
-         },
+         data,
       })
 
       return NextResponse.json(user)
-   } catch (error) {
+   } catch (error: any) {
+      if (error instanceof ZodError) {
+         return getErrorResponse(400, 'Validation failed', error)
+      }
+
       console.error('[USER_PATCH]', error)
-      return new NextResponse('Internal error', { status: 500 })
+      return getErrorResponse(500, error.message || 'Internal error')
    }
 }
 
@@ -89,8 +101,14 @@ export async function DELETE(
       const userId = req.headers.get('X-USER-ID')
 
       if (!userId) {
-         return new NextResponse('Unauthorized', { status: 401 })
+         return getErrorResponse(401, 'Unauthorized')
       }
+
+      await prisma.address.deleteMany({
+         where: {
+            userId: params.userId,
+         },
+      })
 
       const user = await prisma.user.delete({
          where: {
@@ -99,8 +117,12 @@ export async function DELETE(
       })
 
       return NextResponse.json(user)
-   } catch (error) {
+   } catch (error: any) {
+      if (error instanceof ZodError) {
+         return getErrorResponse(400, 'Validation failed', error)
+      }
+
       console.error('[USER_DELETE]', error)
-      return new NextResponse('Internal error', { status: 500 })
+      return getErrorResponse(500, error.message || 'Internal error')
    }
 }

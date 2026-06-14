@@ -1,12 +1,21 @@
+import { getErrorResponse } from '@/lib/utils'
 import prisma from '@/lib/prisma'
 import { NextResponse } from 'next/server'
+import { z, ZodError } from 'zod'
+
+const updateProfileSchema = z.object({
+   name: z.string().min(1).optional().nullable(),
+   email: z.string().email().optional().nullable(),
+   phone: z.string().min(1).optional().nullable(),
+   birthday: z.string().optional().nullable(),
+})
 
 export async function GET(req: Request) {
    try {
       const userId = req.headers.get('X-USER-ID')
 
       if (!userId) {
-         return new NextResponse('Unauthorized', { status: 401 })
+         return getErrorResponse(401, 'Unauthorized')
       }
 
       const user = await prisma.user.findUniqueOrThrow({
@@ -35,9 +44,13 @@ export async function GET(req: Request) {
          wishlist: user.wishlist,
          cart: user.cart,
       })
-   } catch (error) {
+   } catch (error: any) {
+      if (error instanceof ZodError) {
+         return getErrorResponse(400, 'Validation failed', error)
+      }
+
       console.error('[PROFILE_GET]', error)
-      return new NextResponse('Internal error', { status: 500 })
+      return getErrorResponse(500, error.message || 'Internal error')
    }
 }
 
@@ -46,23 +59,19 @@ export async function PATCH(req: Request) {
       const userId = req.headers.get('X-USER-ID')
 
       if (!userId) {
-         return new NextResponse('Unauthorized', { status: 401 })
+         return getErrorResponse(401, 'Unauthorized')
       }
 
       const body = await req.json()
-      const data = body.data || body
+      const input = body.data || body
 
-      const { name, email, phone } = data
+      const data = updateProfileSchema.parse(input)
 
       const user = await prisma.user.update({
          where: {
             id: userId,
          },
-         data: {
-            name,
-            email,
-            phone,
-         },
+         data,
       })
 
       return NextResponse.json({
@@ -71,8 +80,12 @@ export async function PATCH(req: Request) {
          name: user.name,
          birthday: user.birthday,
       })
-   } catch (error) {
+   } catch (error: any) {
+      if (error instanceof ZodError) {
+         return getErrorResponse(400, 'Validation failed', error)
+      }
+
       console.error('[PROFILE_PATCH]', error)
-      return new NextResponse('Internal error', { status: 500 })
+      return getErrorResponse(500, error.message || 'Internal error')
    }
 }

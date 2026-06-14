@@ -1,5 +1,30 @@
+import { getErrorResponse } from '@/lib/utils'
 import prisma from '@/lib/prisma'
 import { NextResponse } from 'next/server'
+import { z, ZodError } from 'zod'
+
+const orderStatusEnum = z.enum([
+   'Processing',
+   'Shipped',
+   'Delivered',
+   'ReturnProcessing',
+   'ReturnCompleted',
+   'Cancelled',
+   'RefundProcessing',
+   'RefundCompleted',
+   'Denied',
+])
+
+const updateOrderSchema = z.object({
+   status: orderStatusEnum.optional(),
+   total: z.coerce.number().min(0).optional(),
+   shipping: z.coerce.number().min(0).optional(),
+   payable: z.coerce.number().min(0).optional(),
+   tax: z.coerce.number().min(0).optional(),
+   discount: z.coerce.number().min(0).optional(),
+   isPaid: z.boolean().optional(),
+   isCompleted: z.boolean().optional(),
+})
 
 export async function GET(
    req: Request,
@@ -9,11 +34,11 @@ export async function GET(
       const userId = req.headers.get('X-USER-ID')
 
       if (!userId) {
-         return new NextResponse('Unauthorized', { status: 401 })
+         return getErrorResponse(401, 'Unauthorized')
       }
 
       if (!params.orderId) {
-         return new NextResponse('Order id is required', { status: 400 })
+         return getErrorResponse(400, 'Order id is required')
       }
 
       const order = await prisma.order.findUniqueOrThrow({
@@ -45,9 +70,13 @@ export async function GET(
       })
 
       return NextResponse.json(order)
-   } catch (error) {
+   } catch (error: any) {
+      if (error instanceof ZodError) {
+         return getErrorResponse(400, 'Validation failed', error)
+      }
+
       console.error('[ORDER_GET]', error)
-      return new NextResponse('Internal error', { status: 500 })
+      return getErrorResponse(500, error.message || 'Internal error')
    }
 }
 
@@ -57,38 +86,35 @@ export async function PATCH(
 ) {
    try {
       if (!params.orderId) {
-         return new NextResponse('Order Id is required', { status: 400 })
+         return getErrorResponse(400, 'Order Id is required')
       }
 
       const userId = req.headers.get('X-USER-ID')
 
       if (!userId) {
-         return new NextResponse('Unauthorized', { status: 401 })
+         return getErrorResponse(401, 'Unauthorized')
       }
 
       const body = await req.json()
-      const data = body.data || body
+      const input = body.data || body
 
-      const { status, shipping, payable, discount, isPaid, isCompleted } = data
+      const data = updateOrderSchema.parse(input)
 
       const order = await prisma.order.update({
          where: {
             id: params.orderId,
          },
-         data: {
-            status,
-            shipping,
-            payable,
-            discount,
-            isPaid,
-            isCompleted,
-         },
+         data,
       })
 
       return NextResponse.json(order)
-   } catch (error) {
+   } catch (error: any) {
+      if (error instanceof ZodError) {
+         return getErrorResponse(400, 'Validation failed', error)
+      }
+
       console.error('[ORDER_PATCH]', error)
-      return new NextResponse('Internal error', { status: 500 })
+      return getErrorResponse(500, error.message || 'Internal error')
    }
 }
 
@@ -100,8 +126,14 @@ export async function DELETE(
       const userId = req.headers.get('X-USER-ID')
 
       if (!userId) {
-         return new NextResponse('Unauthorized', { status: 401 })
+         return getErrorResponse(401, 'Unauthorized')
       }
+
+      await prisma.orderItem.deleteMany({
+         where: {
+            orderId: params.orderId,
+         },
+      })
 
       const order = await prisma.order.delete({
          where: {
@@ -110,8 +142,12 @@ export async function DELETE(
       })
 
       return NextResponse.json(order)
-   } catch (error) {
+   } catch (error: any) {
+      if (error instanceof ZodError) {
+         return getErrorResponse(400, 'Validation failed', error)
+      }
+
       console.error('[ORDER_DELETE]', error)
-      return new NextResponse('Internal error', { status: 500 })
+      return getErrorResponse(500, error.message || 'Internal error')
    }
 }

@@ -1,34 +1,89 @@
 import config from '@/config/site'
 import Mail from '@/emails/order_notification_owner'
+import { getErrorResponse } from '@/lib/utils'
 import prisma from '@/lib/prisma'
 import { sendMail } from '@persepolis/mail'
 import { render } from '@react-email/render'
 import { NextResponse } from 'next/server'
+import { z, ZodError } from 'zod'
+
+const createOrderSchema = z.object({
+   addressId: z.string().min(1),
+   discountCode: z.string().optional().nullable(),
+})
+
+const paginationSchema = z.object({
+   page: z.coerce.number().int().min(1).optional(),
+   limit: z.coerce.number().int().min(1).max(100).optional(),
+})
 
 export async function GET(req: Request) {
    try {
       const userId = req.headers.get('X-USER-ID')
 
       if (!userId) {
-         return new NextResponse('Unauthorized', { status: 401 })
+         return getErrorResponse(401, 'Unauthorized')
       }
 
-      const orders = await prisma.order.findMany({
-         where: {
-            userId,
-         },
-         include: {
-            address: true,
-            payments: true,
-            refund: true,
-            orderItems: true,
-         },
+      const { searchParams } = new URL(req.url)
+      const { page, limit } = paginationSchema.parse({
+         page: searchParams.get('page'),
+         limit: searchParams.get('limit'),
       })
 
-      return NextResponse.json(orders)
-   } catch (error) {
+      const include = {
+         address: true,
+         payments: true,
+         refund: true,
+         orderItems: true,
+      }
+
+      let orders
+      let total
+
+      if (page && limit) {
+         const skip = (page - 1) * limit
+
+         ;[orders, total] = await Promise.all([
+            prisma.order.findMany({
+               where: { userId },
+               skip,
+               take: limit,
+               include,
+               orderBy: {
+                  createdAt: 'desc',
+               },
+            }),
+            prisma.order.count({ where: { userId } }),
+         ])
+
+         return NextResponse.json({
+            data: orders,
+            pagination: {
+               page,
+               limit,
+               total,
+               totalPages: Math.ceil(total / limit),
+            },
+         })
+      } else {
+         orders = await prisma.order.findMany({
+            where: { userId },
+            include,
+            orderBy: {
+               createdAt: 'desc',
+            },
+         })
+
+         return NextResponse.json(orders)
+      }
+   } catch (error: any) {
+      if (error instanceof ZodError) {
+         return getErrorResponse(400, 'Validation failed', error)
+      }
+
       console.error('[ORDERS_GET]', error)
-      return new NextResponse('Internal error', { status: 500 })
+      return getErrorResponse(500, error.message || 'Internal error')
    }
 }
 
@@ -37,10 +92,11 @@ export async function POST(req: Request) {
       const userId = req.headers.get('X-USER-ID')
 
       if (!userId) {
-         return new NextResponse('Unauthorized', { status: 401 })
+         return getErrorResponse(401, 'Unauthorized')
       }
 
-      const { addressId, discountCode } = await req.json()
+      const body = await req.json()
+      const { addressId, discountCode } = createOrderSchema.parse(body)
 
       if (discountCode) {
          await prisma.discountCode.findUniqueOrThrow({
@@ -101,7 +157,7 @@ export async function POST(req: Request) {
 
       const owners = await prisma.owner.findMany()
 
-      const notifications = await prisma.notification.createMany({
+      await prisma.notification.createMany({
          data: owners.map((owner) => ({
             userId: owner.id,
             content: `Order #${order.number} was created was created with a value of $${payable}.`,
@@ -124,9 +180,13 @@ export async function POST(req: Request) {
       }
 
       return NextResponse.json(order)
-   } catch (error) {
+   } catch (error: any) {
+      if (error instanceof ZodError) {
+         return getErrorResponse(400, 'Validation failed', error)
+      }
+
       console.error('[ORDER_POST]', error)
-      return new NextResponse('Internal error', { status: 500 })
+      return getErrorResponse(500, error.message || 'Internal error')
    }
 }
 
