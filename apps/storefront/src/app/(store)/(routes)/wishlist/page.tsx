@@ -1,13 +1,14 @@
 'use client'
 
-import { CartGrid } from '@/app/(store)/(routes)/cart/components/grid'
+import { WishlistGrid } from '@/app/(store)/(routes)/wishlist/components/grid'
+import { Heading } from '@/components/native/heading'
 import { useAuthenticated } from '@/hooks/useAuthentication'
 import { isVariableValid, validateBoolean } from '@/lib/utils'
 import { useUserContext } from '@/state/User'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 
-export default function User({}) {
+export default function WishlistPage() {
    const { authenticated } = useAuthenticated()
    const { user, loading } = useUserContext()
 
@@ -27,7 +28,7 @@ export default function User({}) {
 
             const json = await response.json()
 
-            setItems(json?.wishlist?.items)
+            setItems(json)
          } catch (error) {
             console.error({ error })
          }
@@ -36,9 +37,17 @@ export default function User({}) {
       if (authenticated) getWishlist()
    }, [authenticated])
 
+   function handleRemove(productId) {
+      setItems((prevItems) => prevItems?.filter((item) => item.id !== productId))
+   }
+
    return (
       <>
-         <CartGrid />
+         <Heading
+            title="Wishlist"
+            description="Below is a list of products you have saved to your wishlist."
+         />
+         <WishlistGrid items={items} onRemove={handleRemove} />
       </>
    )
 }
