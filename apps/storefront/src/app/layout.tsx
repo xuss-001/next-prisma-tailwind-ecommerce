@@ -26,8 +26,8 @@ async function getInitialAuthState(): Promise<boolean> {
 
       if (!token) return false
 
-      await verifyJWT<{ sub: string }>(token)
-      return true
+      const payload = await verifyJWT<{ sub: string }>(token)
+      return !!payload?.sub
    } catch {
       return false
    }

@@ -3,6 +3,6 @@
 import { useAuthContext } from '@/providers/auth-provider'
 
 export function useAuthenticated() {
-   const { authenticated } = useAuthContext()
-   return { authenticated }
+   const { authenticated, userId, refreshAuth } = useAuthContext()
+   return { authenticated, userId, refreshAuth }
 }
