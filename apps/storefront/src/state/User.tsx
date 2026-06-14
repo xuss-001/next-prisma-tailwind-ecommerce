@@ -13,7 +13,7 @@ export const useUserContext = () => {
 }
 
 export const UserContextProvider = ({ children }) => {
-   const { authenticated, userId, refreshAuth } = useAuthenticated()
+   const { userId } = useAuthenticated()
 
    const [user, setUser] = useState(null)
    const [loading, setLoading] = useState(true)
@@ -46,19 +46,17 @@ export const UserContextProvider = ({ children }) => {
    }, [])
 
    const refreshUser = useCallback(async () => {
-      if (!authenticated) return
       await fetchUser()
-   }, [authenticated, fetchUser])
+   }, [fetchUser])
 
    useEffect(() => {
-      if (authenticated && userId) {
+      if (userId) {
          fetchUser()
-      }
-      if (!authenticated) {
+      } else {
          setUser(null)
          setLoading(false)
       }
-   }, [authenticated, userId, fetchUser])
+   }, [userId, fetchUser])
 
    return (
       <UserContext.Provider value={{ user, loading, refreshUser }}>

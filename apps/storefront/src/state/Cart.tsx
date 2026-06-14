@@ -16,7 +16,7 @@ export const useCartContext = () => {
 }
 
 export const CartContextProvider = ({ children }) => {
-   const { authenticated, userId } = useAuthenticated()
+   const { userId } = useAuthenticated()
    const { user } = useUserContext()
 
    const [cart, setCart] = useState(null)
@@ -30,7 +30,7 @@ export const CartContextProvider = ({ children }) => {
    const refreshCart = useCallback(async () => {
       setLoading(true)
 
-      if (authenticated && isVariableValid(user)) {
+      if (userId && isVariableValid(user)) {
          setCart(user?.cart)
          writeLocalCart(user?.cart)
       } else {
@@ -40,20 +40,20 @@ export const CartContextProvider = ({ children }) => {
       }
 
       setLoading(false)
-   }, [authenticated, user])
+   }, [userId, user])
 
    useEffect(() => {
-      if (authenticated && isVariableValid(user)) {
+      if (userId && isVariableValid(user)) {
          setCart(user?.cart)
          writeLocalCart(user?.cart)
          setLoading(false)
-      } else if (!authenticated) {
+      } else if (!userId) {
          const localCart = getLocalCart()
          if (!isVariableValid(localCart)) writeLocalCart({ items: [] })
          setCart(getLocalCart())
          setLoading(false)
       }
-   }, [authenticated, userId, user])
+   }, [userId, user])
 
    return (
       <CartContext.Provider
