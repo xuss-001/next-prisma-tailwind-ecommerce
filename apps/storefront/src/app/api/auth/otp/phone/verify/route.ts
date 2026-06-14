@@ -1,4 +1,5 @@
 import { signJWT } from '@/lib/jwt'
+import { mergeLocalCart } from '@/lib/merge-cart'
 import prisma from '@/lib/prisma'
 import { getErrorResponse } from '@/lib/utils'
 import { NextRequest, NextResponse } from 'next/server'
@@ -16,44 +17,7 @@ export async function POST(req: NextRequest) {
          data: { isPhoneVerified: true },
       })
 
-      if (cart?.items?.length > 0) {
-         await prisma.cart.upsert({
-            where: { userId: user.id },
-            create: { user: { connect: { id: user.id } } },
-            update: {},
-         })
-
-         const existingItems = await prisma.cartItem.findMany({
-            where: { cartId: user.id },
-         })
-         const existingMap = new Map(
-            existingItems.map((item) => [item.productId, item.count])
-         )
-
-         const mergedItems = cart.items.map((item) => ({
-            productId: item.productId,
-            count: (existingMap.get(item.productId) ?? 0) + item.count,
-         }))
-
-         await prisma.$transaction(
-            mergedItems.map((item) =>
-               prisma.cartItem.upsert({
-                  where: {
-                     UniqueCartItem: {
-                        cartId: user.id,
-                        productId: item.productId,
-                     },
-                  },
-                  update: { count: item.count },
-                  create: {
-                     cartId: user.id,
-                     productId: item.productId,
-                     count: item.count,
-                  },
-               })
-            )
-         )
-      }
+      await mergeLocalCart(prisma, user.id, cart)
 
       const token = await signJWT(
          { sub: user.id },
