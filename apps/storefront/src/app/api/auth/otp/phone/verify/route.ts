@@ -17,41 +17,42 @@ export async function POST(req: NextRequest) {
       })
 
       if (cart?.items?.length > 0) {
-         for (const item of cart.items) {
-            const { count, productId } = item
+         await prisma.cart.upsert({
+            where: { userId: user.id },
+            create: { user: { connect: { id: user.id } } },
+            update: {},
+         })
 
-            await prisma.cart.upsert({
-               where: {
-                  userId: user.id,
-               },
-               create: {
-                  user: {
-                     connect: {
-                        id: user.id,
+         const existingItems = await prisma.cartItem.findMany({
+            where: { cartId: user.id },
+         })
+         const existingMap = new Map(
+            existingItems.map((item) => [item.productId, item.count])
+         )
+
+         const mergedItems = cart.items.map((item) => ({
+            productId: item.productId,
+            count: (existingMap.get(item.productId) ?? 0) + item.count,
+         }))
+
+         await prisma.$transaction(
+            mergedItems.map((item) =>
+               prisma.cartItem.upsert({
+                  where: {
+                     UniqueCartItem: {
+                        cartId: user.id,
+                        productId: item.productId,
                      },
                   },
-               },
-               update: {
-                  items: {
-                     upsert: {
-                        where: {
-                           UniqueCartItem: {
-                              cartId: user.id,
-                              productId,
-                           },
-                        },
-                        update: {
-                           count,
-                        },
-                        create: {
-                           productId,
-                           count,
-                        },
-                     },
+                  update: { count: item.count },
+                  create: {
+                     cartId: user.id,
+                     productId: item.productId,
+                     count: item.count,
                   },
-               },
-            })
-         }
+               })
+            )
+         )
       }
 
       const token = await signJWT(
