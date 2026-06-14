@@ -6,7 +6,17 @@ import { WishlistItem } from './item'
 import { Skeleton } from './skeleton'
 
 export const WishlistGrid = ({ items, onRemove, loading = false }) => {
-   if (isVariableValid(items) && items?.length === 0) {
+   if (loading || !isVariableValid(items)) {
+      return (
+         <div className="mb-4 grid grid-cols-1 gap-3">
+            {[...Array(5)].map((_, index) => (
+               <Skeleton key={index} />
+            ))}
+         </div>
+      )
+   }
+
+   if (items.length === 0) {
       return (
          <div className="mb-4 grid grid-cols-1 gap-3">
             <Card>
@@ -20,13 +30,9 @@ export const WishlistGrid = ({ items, onRemove, loading = false }) => {
 
    return (
       <div className="mb-4 grid grid-cols-1 gap-3">
-         {isVariableValid(items)
-            ? items?.map((product, index) => (
-                 <WishlistItem product={product} key={index} onRemove={onRemove} />
-              ))
-            : [...Array(5)].map((_, index) => (
-                 <Skeleton key={index} />
-              ))}
+         {items.map((product, index) => (
+            <WishlistItem product={product} key={product?.id || index} onRemove={onRemove} />
+         ))}
       </div>
    )
 }

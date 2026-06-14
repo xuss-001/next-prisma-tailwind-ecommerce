@@ -9,12 +9,16 @@ export async function GET(req: Request) {
          return new NextResponse('Unauthorized', { status: 401 })
       }
 
-      const user = await prisma.user.findUniqueOrThrow({
+      const user = await prisma.user.findUnique({
          where: { id: userId },
          include: { wishlist: true },
       })
 
-      return NextResponse.json(user.wishlist)
+      if (!user) {
+         return new NextResponse('User not found', { status: 404 })
+      }
+
+      return NextResponse.json(user.wishlist || [])
    } catch (error) {
       console.error('[WISHLIST_GET]', error)
       return new NextResponse('Internal error', { status: 500 })
@@ -31,6 +35,18 @@ export async function POST(req: Request) {
 
       const { productId } = await req.json()
 
+      if (!productId) {
+         return new NextResponse('Product ID is required', { status: 400 })
+      }
+
+      const product = await prisma.product.findUnique({
+         where: { id: productId },
+      })
+
+      if (!product) {
+         return new NextResponse('Product not found', { status: 404 })
+      }
+
       const user = await prisma.user.update({
          where: { id: userId },
          data: {
@@ -43,9 +59,9 @@ export async function POST(req: Request) {
          include: { wishlist: true },
       })
 
-      return NextResponse.json(user.wishlist)
+      return NextResponse.json(user.wishlist || [])
    } catch (error) {
-      console.error('WISHLIST_POST]', error)
+      console.error('[WISHLIST_POST]', error)
       return new NextResponse('Internal error', { status: 500 })
    }
 }
@@ -60,6 +76,10 @@ export async function DELETE(req: Request) {
 
       const { productId } = await req.json()
 
+      if (!productId) {
+         return new NextResponse('Product ID is required', { status: 400 })
+      }
+
       const user = await prisma.user.update({
          where: { id: userId },
          data: {
@@ -72,9 +92,9 @@ export async function DELETE(req: Request) {
          include: { wishlist: true },
       })
 
-      return NextResponse.json(user.wishlist)
+      return NextResponse.json(user.wishlist || [])
    } catch (error) {
-      console.error('WISHLIST_POST]', error)
+      console.error('[WISHLIST_DELETE]', error)
       return new NextResponse('Internal error', { status: 500 })
    }
 }
